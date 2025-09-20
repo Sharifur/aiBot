@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import ChatbotLayout from '../../Layouts/ChatbotLayout';
-import { PaperAirplaneIcon, HandThumbUpIcon, HandThumbDownIcon } from '@heroicons/react/24/outline';
-import { HandThumbUpIcon as HandThumbUpSolidIcon, HandThumbDownIcon as HandThumbDownSolidIcon } from '@heroicons/react/24/solid';
+import { PaperAirplaneIcon, HandThumbUpIcon, HandThumbDownIcon, ClipboardDocumentIcon } from '@heroicons/react/24/outline';
+import { HandThumbUpIcon as HandThumbUpSolidIcon, HandThumbDownIcon as HandThumbDownSolidIcon, ClipboardDocumentCheckIcon } from '@heroicons/react/24/solid';
 import ReactMarkdown from 'react-markdown';
+import { useEcho } from '../../contexts/EchoContext';
 
 export default function TestChatbot({ chatbot }) {
     const [messages, setMessages] = useState([
@@ -20,19 +21,283 @@ export default function TestChatbot({ chatbot }) {
     const [isLoading, setIsLoading] = useState(false);
     const [feedbackInput, setFeedbackInput] = useState('');
     const [showFeedbackForm, setShowFeedbackForm] = useState(null);
+    const [isOnline, setIsOnline] = useState(navigator.onLine);
+    const [showNetworkWarning, setShowNetworkWarning] = useState(false);
+    const [retryTimeout, setRetryTimeout] = useState(null);
     const messagesEndRef = useRef(null);
+    const textareaRef = useRef(null);
+    const { echo, isConnected } = useEcho();
+    const [copiedCode, setCopiedCode] = useState(null);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    };
+
+    // Code block component with copy functionality
+    const CodeBlock = ({ children, className }) => {
+        const isCodeBlock = className?.includes('language-');
+        const language = className?.replace('language-', '') || '';
+
+        if (isCodeBlock) {
+            const codeContent = String(children).replace(/\n$/, '');
+            const codeId = `code-${Date.now()}-${Math.random()}`;
+
+            const copyToClipboard = async () => {
+                try {
+                    await navigator.clipboard.writeText(codeContent);
+                    setCopiedCode(codeId);
+                    setTimeout(() => setCopiedCode(null), 2000);
+                } catch (err) {
+                    console.error('Failed to copy text: ', err);
+                }
+            };
+
+            return (
+                <div className="relative group my-4">
+                    <div className="flex items-center justify-between bg-gray-800 text-gray-200 px-4 py-2 rounded-t-lg text-sm">
+                        <span className="font-medium">{language || 'Code'}</span>
+                        <button
+                            onClick={copyToClipboard}
+                            className="flex items-center space-x-1 text-gray-400 hover:text-white transition-colors"
+                        >
+                            {copiedCode === codeId ? (
+                                <>
+                                    <ClipboardDocumentCheckIcon className="h-4 w-4" />
+                                    <span className="text-xs">Copied!</span>
+                                </>
+                            ) : (
+                                <>
+                                    <ClipboardDocumentIcon className="h-4 w-4" />
+                                    <span className="text-xs">Copy</span>
+                                </>
+                            )}
+                        </button>
+                    </div>
+                    <pre className="bg-gray-900 text-gray-100 p-4 rounded-b-lg overflow-x-auto">
+                        <code className={className}>{children}</code>
+                    </pre>
+                </div>
+            );
+        }
+
+        return <code className="bg-gray-100 text-gray-800 px-1 py-0.5 rounded text-sm font-mono">{children}</code>;
+    };
+
+    // Enhanced contact link component that handles multiple contact types
+    const ContactLink = ({ children }) => {
+        // Extract text from React children
+        const extractText = (children) => {
+            if (typeof children === 'string') {
+                return children;
+            }
+            if (Array.isArray(children)) {
+                return children.map(child => extractText(child)).join('');
+            }
+            if (children && typeof children === 'object' && children.props) {
+                return extractText(children.props.children);
+            }
+            return String(children || '');
+        };
+
+        const text = extractText(children);
+
+        // Parse text and create elements with multiple contact links
+        const parseMultipleContacts = (text) => {
+            // If text contains bullet points or line breaks, format as list
+            if (text.includes('•') || text.includes('\n') || text.includes('WhatsApp:') || text.includes('Phone:') || text.includes('Email:')) {
+                // Split by various separators and clean up
+                const lines = text.split(/[\n•]|(?=\s*WhatsApp:|Phone:|Email:|Support Email:|Support Portal:)/).filter(line => line.trim());
+                return lines.map((line, index) => {
+                    const trimmedLine = line.trim();
+                    if (!trimmedLine) return null;
+
+                    return (
+                        <div key={index} className="mb-1 flex items-start">
+                            <span className="mr-2 text-gray-600">•</span>
+                            <span className="flex-1">{parseLineForContacts(trimmedLine, index)}</span>
+                        </div>
+                    );
+                }).filter(Boolean);
+            }
+
+            // Single line processing
+            return [parseLineForContacts(text, 0)];
+        };
+
+        const parseLineForContacts = (text, baseKey) => {
+            const elements = [];
+            let currentIndex = 0;
+
+            // Find all contact patterns with their positions - dynamic patterns
+            const patterns = [
+                { regex: /https?:\/\/[^\s]+/g, type: 'url' }, // Any HTTP/HTTPS URL (check first)
+                { regex: /[\w\.-]+@[\w\.-]+\.\w+/g, type: 'email' }, // Any email format (check before domain to prevent overlap)
+                { regex: /\+[\d\s\-\(\)]{8,}/g, type: 'phone' }, // Any international phone format
+                { regex: /\b[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/g, type: 'domain' } // Any domain with optional path
+            ];
+
+            const matches = [];
+
+            // Collect all matches with their positions
+            patterns.forEach(pattern => {
+                let match;
+                const regex = new RegExp(pattern.regex.source, pattern.regex.flags);
+                while ((match = regex.exec(text)) !== null) {
+                    const newMatch = {
+                        type: pattern.type,
+                        text: match[0],
+                        start: match.index,
+                        end: match.index + match[0].length
+                    };
+
+                    // Check if this match overlaps with any existing match
+                    const hasOverlap = matches.some(existingMatch =>
+                        (newMatch.start >= existingMatch.start && newMatch.start < existingMatch.end) ||
+                        (newMatch.end > existingMatch.start && newMatch.end <= existingMatch.end) ||
+                        (newMatch.start <= existingMatch.start && newMatch.end >= existingMatch.end)
+                    );
+
+                    if (!hasOverlap) {
+                        matches.push(newMatch);
+                    }
+                }
+            });
+
+            // Sort matches by position
+            matches.sort((a, b) => a.start - b.start);
+
+            // Process matches and create elements
+            matches.forEach((match, index) => {
+                // Add text before this match
+                if (match.start > currentIndex) {
+                    elements.push(text.substring(currentIndex, match.start));
+                }
+
+                // Create link element based on type
+                let href = '';
+                let className = 'text-blue-600 hover:text-blue-800 underline font-medium';
+                let target = undefined;
+                let rel = undefined;
+
+                switch (match.type) {
+                    case 'phone':
+                        const isWhatsApp = text.toLowerCase().substring(0, match.start).includes('whatsapp');
+                        href = isWhatsApp ? `https://wa.me/${match.text.replace(/[\s\-\(\)]/g, '')}` : `tel:${match.text}`;
+                        if (isWhatsApp) {
+                            className = 'text-green-600 hover:text-green-800 underline font-medium';
+                            target = '_blank';
+                            rel = 'noopener noreferrer';
+                        }
+                        break;
+                    case 'email':
+                        href = `mailto:${match.text}`;
+                        break;
+                    case 'url':
+                        href = match.text;
+                        target = '_blank';
+                        rel = 'noopener noreferrer';
+                        break;
+                    case 'domain':
+                        href = `https://${match.text}`;
+                        target = '_blank';
+                        rel = 'noopener noreferrer';
+                        break;
+                }
+
+                elements.push(
+                    <a
+                        key={`link-${baseKey}-${index}`}
+                        href={href}
+                        target={target}
+                        rel={rel}
+                        className={className}
+                    >
+                        {match.text}
+                    </a>
+                );
+
+                currentIndex = match.end;
+            });
+
+            // Add remaining text
+            if (currentIndex < text.length) {
+                elements.push(text.substring(currentIndex));
+            }
+
+            return elements.length > 1 ? elements : text;
+        };
+
+        // Check if this text contains contact information - dynamic detection
+        const hasContactInfo = /https?:\/\/[^\s]+|\+[\d\s\-\(\)]{8,}|[\w\.-]+@[\w\.-]+\.\w+|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i.test(text);
+
+        if (hasContactInfo) {
+            const elements = parseMultipleContacts(text);
+            return <span>{elements}</span>;
+        }
+
+        return <span>{children}</span>;
     };
 
     useEffect(() => {
         scrollToBottom();
     }, [messages]);
 
+    // Network monitoring
+    useEffect(() => {
+        const handleOnline = () => {
+            setIsOnline(true);
+            setShowNetworkWarning(false);
+            if (retryTimeout) {
+                clearTimeout(retryTimeout);
+                setRetryTimeout(null);
+            }
+        };
+
+        const handleOffline = () => {
+            setIsOnline(false);
+            setShowNetworkWarning(true);
+
+            // Start retry mechanism
+            const timeout = setTimeout(() => {
+                if (!navigator.onLine) {
+                    setShowNetworkWarning(true);
+                    // Retry every 10 seconds
+                    const retryInterval = setInterval(() => {
+                        if (navigator.onLine) {
+                            clearInterval(retryInterval);
+                            setIsOnline(true);
+                            setShowNetworkWarning(false);
+                        }
+                    }, 10000);
+
+                    setRetryTimeout(retryInterval);
+                }
+            }, 1000);
+
+            setRetryTimeout(timeout);
+        };
+
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            if (retryTimeout) {
+                clearTimeout(retryTimeout);
+            }
+        };
+    }, [retryTimeout]);
+
     const sendMessage = async (e) => {
         e.preventDefault();
         if (!input.trim() || isLoading) return;
+
+        // Check network status
+        if (!isOnline) {
+            setShowNetworkWarning(true);
+            return;
+        }
 
         const userMessage = {
             id: Date.now(),
@@ -60,12 +325,18 @@ export default function TestChatbot({ chatbot }) {
                 }),
             });
 
-            const data = await response.json();
+            let data;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                console.error('Failed to parse response JSON:', parseError);
+                throw new Error('Invalid response format from server');
+            }
 
             if (response.ok) {
                 const botMessage = {
                     id: Date.now() + 1,
-                    content: data.reply,
+                    content: data.reply || 'Sorry, I received an empty response.',
                     isBot: true,
                     timestamp: new Date(),
                     sources: data.sources || [],
@@ -74,9 +345,10 @@ export default function TestChatbot({ chatbot }) {
                 };
                 setMessages(prev => [...prev, botMessage]);
             } else {
+                console.error('API Error Response:', response.status, data);
                 const errorMessage = {
                     id: Date.now() + 1,
-                    content: data.error || 'Sorry, I encountered an error. Please try again.',
+                    content: data.error || data.message || `Server error (${response.status}). Please try again.`,
                     isBot: true,
                     timestamp: new Date(),
                     sources: []
@@ -84,9 +356,15 @@ export default function TestChatbot({ chatbot }) {
                 setMessages(prev => [...prev, errorMessage]);
             }
         } catch (error) {
+            console.error('Chat API Error:', error);
+
+            // Network error detection
+            setIsOnline(false);
+            setShowNetworkWarning(true);
+
             const errorMessage = {
                 id: Date.now() + 1,
-                content: 'Sorry, I encountered a network error. Please try again.',
+                content: `Sorry, I encountered an error: ${error.message || 'Network error'}. Please check your connection and try again.`,
                 isBot: true,
                 timestamp: new Date(),
                 sources: []
@@ -94,6 +372,12 @@ export default function TestChatbot({ chatbot }) {
             setMessages(prev => [...prev, errorMessage]);
         } finally {
             setIsLoading(false);
+            // Maintain focus on textarea after sending message
+            setTimeout(() => {
+                if (textareaRef.current) {
+                    textareaRef.current.focus();
+                }
+            }, 100);
         }
     };
 
@@ -152,7 +436,7 @@ export default function TestChatbot({ chatbot }) {
 
 
     return (
-        <ChatbotLayout chatbot={chatbot} title={`Test - ${chatbot.name}`}>
+        <ChatbotLayout chatbot={chatbot} title={`Test - ${chatbot.name}`} enableScroll={false}>
             <div className="flex-1 flex flex-col bg-gradient-to-br from-purple-50 via-white to-pink-50 overflow-hidden">
                 {/* Fixed Header */}
                 <div className="flex-shrink-0 text-center py-6 px-4">
@@ -172,7 +456,40 @@ export default function TestChatbot({ chatbot }) {
                     <h2 className="text-lg text-gray-600">
                         How can I help you today?
                     </h2>
+                    <div className="mt-2 flex items-center justify-center space-x-4">
+                        <p className="text-xs text-gray-500 flex items-center">
+                            <span className={`w-2 h-2 rounded-full mr-2 ${isOnline ? 'bg-green-400' : 'bg-red-400'}`}></span>
+                            {isOnline ? 'Online' : 'Offline'}
+                        </p>
+                        {echo && (
+                            <p className="text-xs text-gray-500 flex items-center">
+                                <span className={`w-2 h-2 rounded-full mr-2 ${isConnected ? 'bg-green-400' : 'bg-red-400'}`}></span>
+                                WebSocket {isConnected ? 'Connected' : 'Disconnected'}
+                            </p>
+                        )}
+                    </div>
                 </div>
+
+                {/* Network Warning Banner */}
+                {showNetworkWarning && (
+                    <div className="mx-4 mb-4 bg-red-100 border border-red-300 text-red-700 px-4 py-3 rounded-lg flex items-center justify-between">
+                        <div className="flex items-center">
+                            <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                            </svg>
+                            <span className="font-medium">No network connection</span>
+                            <span className="ml-2 text-sm">Checking connection every 10 seconds...</span>
+                        </div>
+                        <button
+                            onClick={() => setShowNetworkWarning(false)}
+                            className="text-red-400 hover:text-red-600"
+                        >
+                            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                )}
 
                 {/* Chat Area - Takes remaining space */}
                 <div className="flex-1 flex flex-col px-4 pb-4 min-h-0">
@@ -206,14 +523,66 @@ export default function TestChatbot({ chatbot }) {
                                                 <div className="text-sm leading-relaxed">
                                                     <ReactMarkdown
                                                         components={{
-                                                            p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                                                            p: ({ children }) => {
+                                                                const text = String(children);
+                                                                // Use enhanced contact detection
+                                                                const hasContactInfo = /WhatsApp|Phone|Email|Support|\+[\d\s\-\(\)]{8,}|[\w\.-]+@[\w\.-]+\.\w+|https?:\/\/|📱|📞|✉️|🛠️|🌐|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i.test(text);
+
+                                                                if (hasContactInfo) {
+                                                                    // If the text contains bullet points, format as list
+                                                                    if (text.includes('•') || text.includes('WhatsApp:') || text.includes('Phone:') || text.includes('Email:')) {
+                                                                        return (
+                                                                            <div className="mb-3 last:mb-0 leading-relaxed space-y-2">
+                                                                                <ContactLink>{children}</ContactLink>
+                                                                            </div>
+                                                                        );
+                                                                    }
+                                                                    return (
+                                                                        <p className="mb-3 last:mb-0 leading-relaxed">
+                                                                            <ContactLink>{children}</ContactLink>
+                                                                        </p>
+                                                                    );
+                                                                }
+                                                                return <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>;
+                                                            },
                                                             strong: ({ children }) => <strong className="font-bold text-gray-900">{children}</strong>,
-                                                            ul: ({ children }) => <ul className="list-disc list-inside mb-2 space-y-1">{children}</ul>,
-                                                            ol: ({ children }) => <ol className="list-decimal list-inside mb-2 space-y-1">{children}</ol>,
-                                                            li: ({ children }) => <li className="text-gray-800">{children}</li>,
-                                                            h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
-                                                            h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
-                                                            h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+                                                            em: ({ children }) => <em className="italic text-gray-800">{children}</em>,
+                                                            ul: ({ children }) => <ul className="list-disc list-outside ml-4 mb-3 space-y-1">{children}</ul>,
+                                                            ol: ({ children }) => <ol className="list-decimal list-outside ml-4 mb-3 space-y-1">{children}</ol>,
+                                                            li: ({ children }) => {
+                                                                const text = String(children);
+                                                                // Use enhanced contact detection for list items too
+                                                                const hasContactInfo = /WhatsApp|Phone|Email|Support|\+[\d\s\-\(\)]+|[\w\.-]+@[\w\.-]+\.\w+|https?:\/\/|📱|📞|✉️|🛠️|🌐/i.test(text);
+
+                                                                if (hasContactInfo) {
+                                                                    return (
+                                                                        <li className="text-gray-800 leading-relaxed pl-1">
+                                                                            <ContactLink>{children}</ContactLink>
+                                                                        </li>
+                                                                    );
+                                                                }
+                                                                return <li className="text-gray-800 leading-relaxed pl-1">{children}</li>;
+                                                            },
+                                                            h1: ({ children }) => <h1 className="text-lg font-bold mb-3 mt-2 text-gray-900">{children}</h1>,
+                                                            h2: ({ children }) => <h2 className="text-base font-bold mb-2 mt-2 text-gray-900">{children}</h2>,
+                                                            h3: ({ children }) => <h3 className="text-sm font-bold mb-2 mt-1 text-gray-900">{children}</h3>,
+                                                            h4: ({ children }) => <h4 className="text-sm font-semibold mb-1 text-gray-800">{children}</h4>,
+                                                            blockquote: ({ children }) => (
+                                                                <blockquote className="border-l-4 border-gray-300 pl-4 my-3 italic text-gray-700">
+                                                                    {children}
+                                                                </blockquote>
+                                                            ),
+                                                            code: ({ children, inline, className }) =>
+                                                                inline ? (
+                                                                    <code className="bg-gray-100 px-1 py-0.5 rounded text-sm font-mono text-gray-800">
+                                                                        {children}
+                                                                    </code>
+                                                                ) : (
+                                                                    <CodeBlock className={className}>{children}</CodeBlock>
+                                                                ),
+                                                            pre: ({ children }) => <pre className="mb-3">{children}</pre>,
+                                                            hr: () => <hr className="my-4 border-gray-300" />,
+                                                            a: ({ children, href }) => <ContactLink href={href}>{children}</ContactLink>,
                                                         }}
                                                     >
                                                         {message.content}
@@ -249,6 +618,7 @@ export default function TestChatbot({ chatbot }) {
                             <form onSubmit={sendMessage} className="flex items-end space-x-4">
                                 <div className="flex-1">
                                     <textarea
+                                        ref={textareaRef}
                                         value={input}
                                         onChange={(e) => setInput(e.target.value)}
                                         onKeyDown={(e) => {
@@ -259,7 +629,7 @@ export default function TestChatbot({ chatbot }) {
                                         }}
                                         placeholder="Ask me anything... (Shift+Enter for new line)"
                                         className="w-full px-4 py-3 bg-gray-50 border-0 rounded-2xl focus:ring-2 focus:ring-purple-500 focus:bg-white transition-colors text-sm resize-none min-h-[48px] max-h-32"
-                                        disabled={isLoading}
+                                        disabled={isLoading || !isOnline}
                                         rows="1"
                                         style={{
                                             height: 'auto',
@@ -273,7 +643,7 @@ export default function TestChatbot({ chatbot }) {
                                 </div>
                                 <button
                                     type="submit"
-                                    disabled={isLoading || !input.trim()}
+                                    disabled={isLoading || !input.trim() || !isOnline}
                                     className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white shadow-lg hover:shadow-xl transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     <PaperAirplaneIcon className="h-5 w-5" />

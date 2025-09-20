@@ -7,7 +7,9 @@ import {
     CodeBracketIcon,
     ChartBarIcon,
     ChatBubbleLeftRightIcon,
-    Cog6ToothIcon
+    Cog6ToothIcon,
+    ShoppingBagIcon,
+    AcademicCapIcon
 } from '@heroicons/react/24/outline';
 
 const sidebarItems = [
@@ -16,6 +18,18 @@ const sidebarItems = [
         description: 'Add & manage knowledge base',
         href: 'chatbots.sources',
         icon: DocumentTextIcon,
+    },
+    {
+        name: 'Products & Services',
+        description: 'Manage your offerings',
+        href: 'chatbots.products',
+        icon: ShoppingBagIcon,
+    },
+    {
+        name: 'Training Data',
+        description: 'Query examples & AI training',
+        href: 'chatbots.training',
+        icon: AcademicCapIcon,
     },
     {
         name: 'Test Chatbot',
@@ -49,12 +63,14 @@ const sidebarItems = [
     },
 ];
 
-export default function ChatbotLayout({ chatbot, children, title }) {
+export default function ChatbotLayout({ chatbot, children, title, enableScroll = true }) {
     const { url } = usePage();
 
     const isActive = (routeName) => {
         const routePaths = {
             'chatbots.sources': `/chatbots/${chatbot.id}/sources`,
+            'chatbots.products': `/chatbots/${chatbot.id}/products`,
+            'chatbots.training': `/chatbots/${chatbot.id}/training`,
             'chatbots.test': `/chatbots/${chatbot.id}/test`,
             'chatbots.embed': `/chatbots/${chatbot.id}/embed`,
             'chatbots.analytics': `/chatbots/${chatbot.id}/analytics`,
@@ -75,9 +91,18 @@ export default function ChatbotLayout({ chatbot, children, title }) {
                             href={`/chatbots/${chatbot.id}`}
                             className="block group"
                         >
-                            <h2 className="text-lg font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors">
-                                {chatbot.name}
-                            </h2>
+                            <div className="flex items-center justify-between">
+                                <h2 className="text-lg font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors">
+                                    {chatbot.name}
+                                </h2>
+                                <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                    chatbot.is_active
+                                        ? 'bg-green-100 text-green-800'
+                                        : 'bg-gray-100 text-gray-800'
+                                }`}>
+                                    {chatbot.is_active ? 'Active' : 'Inactive'}
+                                </span>
+                            </div>
                             <p className="text-sm text-gray-500 mt-1">
                                 {chatbot.description || 'No description provided'}
                             </p>
@@ -85,9 +110,12 @@ export default function ChatbotLayout({ chatbot, children, title }) {
                     </div>
 
                     {/* Quick Actions */}
-                    <div className="p-6">
+                    <div className="p-6 flex-1 flex flex-col overflow-hidden">
                         <h3 className="text-sm font-medium text-gray-900 mb-4">Quick Actions</h3>
-                        <nav className="space-y-2">
+                        <nav className="space-y-2 overflow-y-auto flex-1 pr-2" style={{
+                            scrollbarWidth: 'thin',
+                            scrollbarColor: '#D1D5DB #F3F4F6'
+                        }}>
                             {sidebarItems.map((item) => {
                                 const Icon = item.icon;
                                 const active = isActive(item.href);
@@ -125,7 +153,7 @@ export default function ChatbotLayout({ chatbot, children, title }) {
                 </div>
 
                 {/* Main Content */}
-                <div className="flex-1 flex flex-col overflow-hidden">
+                <div className={`flex-1 flex flex-col ${enableScroll ? 'overflow-auto' : 'overflow-hidden'}`}>
                     {children}
                 </div>
             </div>

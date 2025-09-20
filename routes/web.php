@@ -59,7 +59,44 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // User Management
         Route::resource('users', UserController::class);
         Route::post('/users/{user}/change-password', [UserController::class, 'changePassword'])->name('users.change-password');
+
+        // Chatbot Statistics
+        Route::get('/chatbot-statistics', [App\Http\Controllers\Admin\ChatbotStatisticsController::class, 'index'])->name('chatbot-statistics.index');
+        Route::get('/chatbot-statistics/{chatbot}', [App\Http\Controllers\Admin\ChatbotStatisticsController::class, 'show'])->name('chatbot-statistics.show');
+
+        // Broadcast Settings
+        Route::get('/settings/broadcast', [AdminController::class, 'broadcastSettings'])->name('settings.broadcast');
+        Route::post('/settings/broadcast', [AdminController::class, 'updateBroadcastSettings'])->name('settings.broadcast.update');
     });
+});
+
+// API Routes for Broadcasting
+Route::get('/api/broadcast-config', function () {
+    // For now, directly return Reverb config from Laravel settings
+    $broadcastDriver = config('broadcasting.default');
+
+    if ($broadcastDriver === 'reverb') {
+        return response()->json([
+            'enabled' => true,
+            'driver' => 'reverb',
+            'key' => config('broadcasting.connections.reverb.key'),
+            'host' => config('broadcasting.connections.reverb.options.host'),
+            'port' => config('broadcasting.connections.reverb.options.port'),
+            'scheme' => config('broadcasting.connections.reverb.options.scheme'),
+        ]);
+    } elseif ($broadcastDriver === 'pusher') {
+        return response()->json([
+            'enabled' => true,
+            'driver' => 'pusher',
+            'key' => config('broadcasting.connections.pusher.key'),
+            'cluster' => config('broadcasting.connections.pusher.options.cluster'),
+            'host' => config('broadcasting.connections.pusher.options.host'),
+            'port' => config('broadcasting.connections.pusher.options.port'),
+            'scheme' => config('broadcasting.connections.pusher.options.scheme'),
+        ]);
+    }
+
+    return response()->json(['enabled' => false]);
 });
 
 // User Dashboard Routes (Authenticated Users)
@@ -70,8 +107,17 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/chatbots/{chatbot}/sources', [ChatbotController::class, 'storeSources'])->name('chatbots.sources.store');
     Route::post('/chatbots/{chatbot}/sources/{source}/sync', [ChatbotController::class, 'syncSource'])->name('chatbots.sources.sync');
     Route::post('/chatbots/{chatbot}/sources/sync-all', [ChatbotController::class, 'syncAllSources'])->name('chatbots.sources.sync-all');
+    Route::get('/chatbots/{chatbot}/products', [ChatbotController::class, 'products'])->name('chatbots.products');
+    Route::post('/chatbots/{chatbot}/products', [ChatbotController::class, 'storeProduct'])->name('chatbots.products.store');
+    Route::put('/chatbots/{chatbot}/products/{product}', [ChatbotController::class, 'updateProduct'])->name('chatbots.products.update');
+    Route::delete('/chatbots/{chatbot}/products/{product}', [ChatbotController::class, 'destroyProduct'])->name('chatbots.products.destroy');
     Route::get('/chatbots/{chatbot}/test', [ChatbotController::class, 'test'])->name('chatbots.test');
     Route::get('/chatbots/{chatbot}/embed', [ChatbotController::class, 'embed'])->name('chatbots.embed');
     Route::get('/chatbots/{chatbot}/analytics', [ChatbotController::class, 'analytics'])->name('chatbots.analytics');
     Route::get('/chatbots/{chatbot}/conversations', [ChatbotController::class, 'conversations'])->name('chatbots.conversations');
+    Route::get('/chatbots/{chatbot}/training', [ChatbotController::class, 'training'])->name('chatbots.training');
+    Route::post('/chatbots/{chatbot}/training', [ChatbotController::class, 'storeTraining'])->name('chatbots.training.store');
+    Route::post('/chatbots/{chatbot}/feed-query-examples', [ChatbotController::class, 'feedQueryExamplesToAI'])->name('chatbots.feed-query-examples');
+    Route::post('/chatbots/{chatbot}/import-conversations', [ChatbotController::class, 'importConversations'])->name('chatbots.import-conversations');
+    Route::post('/chatbots/{chatbot}/extract-product-info', [ChatbotController::class, 'extractProductInfo'])->name('chatbots.extract-product-info');
 });

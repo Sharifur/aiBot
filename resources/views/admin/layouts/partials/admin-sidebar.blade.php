@@ -33,19 +33,33 @@
             <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3 py-2">
                 Users
             </div>
-            
-            <x-admin.sidebar-link 
-                :href="route('admin.users.index')" 
+
+            <x-admin.sidebar-link
+                :href="route('admin.users.index')"
                 :active="request()->routeIs('admin.users.*')"
                 icon="users">
                 Users
             </x-admin.sidebar-link>
-            
-            <x-admin.sidebar-link 
-                :href="route('admin.admins.index')" 
+
+            <x-admin.sidebar-link
+                :href="route('admin.admins.index')"
                 :active="request()->routeIs('admin.admins.*')"
                 icon="shield-check">
                 Admins
+            </x-admin.sidebar-link>
+        </div>
+
+        <!-- Analytics & Monitoring -->
+        <div class="space-y-1">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3 py-2">
+                Analytics
+            </div>
+
+            <x-admin.sidebar-link
+                :href="route('admin.chatbot-statistics.index')"
+                :active="request()->routeIs('admin.chatbot-statistics.*')"
+                icon="chart-bar">
+                Chatbot Statistics
             </x-admin.sidebar-link>
         </div>
         
@@ -55,11 +69,11 @@
                 Settings
             </div>
             
-            <x-admin.sidebar-link 
-                :href="'#'" 
-                :active="false"
-                icon="cog">
-                General Settings
+            <x-admin.sidebar-link
+                :href="route('admin.settings.broadcast')"
+                :active="request()->routeIs('admin.settings.broadcast')"
+                icon="wifi">
+                Broadcast Settings
             </x-admin.sidebar-link>
         </div>
     </nav>

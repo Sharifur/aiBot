@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
 import AppLayout from '../../Layouts/AppLayout';
+import Pagination from '../../Components/Pagination';
 import { PlusIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 
 export default function ChatbotsIndex({ chatbots }) {
@@ -125,6 +126,9 @@ export default function ChatbotsIndex({ chatbots }) {
                                 </div>
                             </div>
                         </div>
+
+                        {/* Pagination */}
+                        <Pagination data={chatbots} />
                     </div>
                 )}
             </div>

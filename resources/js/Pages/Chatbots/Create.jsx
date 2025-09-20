@@ -7,6 +7,7 @@ export default function CreateChatbot() {
         name: '',
         description: '',
         welcome_message: 'Hello! How can I help you today?',
+        initial_message: "Hello! I'm your AI assistant for this knowledge base. I'm here to help answer questions based on the information provided. How can I assist you today?",
         appearance: {
             primary_color: '#4F46E5',
             text_color: '#1F2937',
@@ -85,6 +86,24 @@ export default function CreateChatbot() {
                                                 placeholder="Hello! How can I help you today?"
                                             />
                                             {errors.welcome_message && <p className="mt-2 text-sm text-red-600">{errors.welcome_message}</p>}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="initial_message" className="block text-sm font-medium leading-6 text-gray-900">
+                                            Initial Chat Message
+                                        </label>
+                                        <div className="mt-2">
+                                            <textarea
+                                                id="initial_message"
+                                                rows={3}
+                                                value={data.initial_message}
+                                                onChange={(e) => setData('initial_message', e.target.value)}
+                                                className="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
+                                                placeholder="Hello! I'm your AI assistant for this knowledge base. I'm here to help answer questions based on the information provided. How can I assist you today?"
+                                            />
+                                            <p className="mt-1 text-sm text-gray-500">This message will be shown as the first message when users start chatting with your bot.</p>
+                                            {errors.initial_message && <p className="mt-2 text-sm text-red-600">{errors.initial_message}</p>}
                                         </div>
                                     </div>
 

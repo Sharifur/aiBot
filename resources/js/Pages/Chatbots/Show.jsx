@@ -1,58 +1,48 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
-import AppLayout from '../../Layouts/AppLayout';
+import ChatbotLayout from '../../Layouts/ChatbotLayout';
 import {
     DocumentTextIcon,
     ChatBubbleLeftRightIcon,
     Cog6ToothIcon,
     CodeBracketIcon,
     ChartBarIcon,
-    EyeIcon
+    EyeIcon,
+    CheckCircleIcon
 } from '@heroicons/react/24/outline';
 
 export default function ShowChatbot({ chatbot, stats }) {
     return (
-        <AppLayout title={chatbot.name}>
-            <div className="px-4 py-6 sm:px-0">
+        <ChatbotLayout chatbot={chatbot} title={chatbot.name}>
+            <div className="flex-1 p-6 overflow-auto">
                 {/* Header */}
-                <div className="md:flex md:items-center md:justify-between">
-                    <div className="min-w-0 flex-1">
-                        <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
-                            {chatbot.name}
-                        </h2>
-                        <div className="mt-1 flex flex-col sm:mt-0 sm:flex-row sm:flex-wrap sm:space-x-6">
-                            <div className="mt-2 flex items-center text-sm text-gray-500">
-                                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                    chatbot.is_active
-                                        ? 'bg-green-100 text-green-800'
-                                        : 'bg-gray-100 text-gray-800'
-                                }`}>
-                                    {chatbot.is_active ? 'Active' : 'Inactive'}
-                                </span>
-                                <span className="ml-4">{chatbot.description}</span>
-                            </div>
+                <div className="mb-6">
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+                            <p className="text-gray-600 mt-1">Overview of your chatbot performance and quick actions</p>
                         </div>
-                    </div>
-                    <div className="mt-4 flex md:ml-4 md:mt-0">
-                        <Link
-                            href={`/chatbots/${chatbot.id}/test`}
-                            className="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 mr-3"
-                        >
-                            <EyeIcon className="-ml-0.5 mr-1.5 h-5 w-5 text-gray-400" />
-                            Test
-                        </Link>
-                        <Link
-                            href={`/chatbots/${chatbot.id}/edit`}
-                            className="inline-flex items-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                        >
-                            <Cog6ToothIcon className="-ml-0.5 mr-1.5 h-5 w-5" />
-                            Settings
-                        </Link>
+                        <div className="flex space-x-3">
+                            <Link
+                                href={`/chatbots/${chatbot.id}/test`}
+                                className="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
+                            >
+                                <EyeIcon className="-ml-0.5 mr-1.5 h-5 w-5 text-gray-400" />
+                                Test
+                            </Link>
+                            <Link
+                                href={`/chatbots/${chatbot.id}/edit`}
+                                className="inline-flex items-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500"
+                            >
+                                <Cog6ToothIcon className="-ml-0.5 mr-1.5 h-5 w-5" />
+                                Settings
+                            </Link>
+                        </div>
                     </div>
                 </div>
 
                 {/* Stats Grid */}
-                <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="bg-white overflow-hidden shadow rounded-lg">
                         <div className="p-5">
                             <div className="flex items-center">
@@ -134,77 +124,6 @@ export default function ShowChatbot({ chatbot, stats }) {
                     </div>
                 </div>
 
-                {/* Quick Actions */}
-                <div className="mt-8">
-                    <h3 className="text-lg leading-6 font-medium text-gray-900 mb-4">Quick Actions</h3>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                        <Link
-                            href={`/chatbots/${chatbot.id}/sources`}
-                            className="relative block w-full rounded-lg border border-gray-300 p-6 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                        >
-                            <DocumentTextIcon className="mx-auto h-8 w-8 text-gray-400" />
-                            <span className="mt-2 block text-sm font-medium text-gray-900">
-                                Manage Sources
-                            </span>
-                            <span className="mt-1 block text-xs text-gray-500">
-                                Add & manage knowledge base
-                            </span>
-                        </Link>
-
-                        <Link
-                            href={`/chatbots/${chatbot.id}/test`}
-                            className="relative block w-full rounded-lg border border-gray-300 p-6 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                        >
-                            <EyeIcon className="mx-auto h-8 w-8 text-gray-400" />
-                            <span className="mt-2 block text-sm font-medium text-gray-900">
-                                Test Chatbot
-                            </span>
-                            <span className="mt-1 block text-xs text-gray-500">
-                                Test responses in sandbox
-                            </span>
-                        </Link>
-
-                        <Link
-                            href={`/chatbots/${chatbot.id}/embed`}
-                            className="relative block w-full rounded-lg border border-gray-300 p-6 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                        >
-                            <CodeBracketIcon className="mx-auto h-8 w-8 text-gray-400" />
-                            <span className="mt-2 block text-sm font-medium text-gray-900">
-                                Get Embed Code
-                            </span>
-                            <span className="mt-1 block text-xs text-gray-500">
-                                Embed on your website
-                            </span>
-                        </Link>
-
-                        <Link
-                            href={`/chatbots/${chatbot.id}/analytics`}
-                            className="relative block w-full rounded-lg border border-gray-300 p-6 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                        >
-                            <ChartBarIcon className="mx-auto h-8 w-8 text-gray-400" />
-                            <span className="mt-2 block text-sm font-medium text-gray-900">
-                                View Analytics
-                            </span>
-                            <span className="mt-1 block text-xs text-gray-500">
-                                Conversation insights
-                            </span>
-                        </Link>
-
-                        <Link
-                            href={`/chatbots/${chatbot.id}/conversations`}
-                            className="relative block w-full rounded-lg border border-gray-300 p-6 text-center hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                        >
-                            <ChatBubbleLeftRightIcon className="mx-auto h-8 w-8 text-gray-400" />
-                            <span className="mt-2 block text-sm font-medium text-gray-900">
-                                View Conversations
-                            </span>
-                            <span className="mt-1 block text-xs text-gray-500">
-                                Chat history management
-                            </span>
-                        </Link>
-                    </div>
-                </div>
-
                 {/* Recent Sources */}
                 {chatbot.sources && chatbot.sources.length > 0 && (
                     <div className="mt-8">
@@ -254,6 +173,6 @@ export default function ShowChatbot({ chatbot, stats }) {
                     </div>
                 )}
             </div>
-        </AppLayout>
+        </ChatbotLayout>
     );
 }

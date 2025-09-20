@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm, Link, router } from '@inertiajs/react';
 import ChatbotLayout from '../../Layouts/ChatbotLayout';
-import { PlusIcon, DocumentTextIcon, LinkIcon, FilmIcon, ChatBubbleLeftRightIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
+import Pagination from '../../Components/Pagination';
+import { PlusIcon, DocumentTextIcon, LinkIcon, FilmIcon, ChatBubbleLeftRightIcon, ArrowPathIcon, MapIcon, QueueListIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
+import { useEcho } from '../../contexts/EchoContext';
 
 const sourceTypeIcons = {
     url: LinkIcon,
     pdf: DocumentTextIcon,
     youtube: FilmIcon,
     text: ChatBubbleLeftRightIcon,
+    sitemap: MapIcon,
+    youtube_playlist: QueueListIcon,
+    technical_issue: WrenchScrewdriverIcon,
 };
 
 const statusColors = {
@@ -24,6 +29,8 @@ export default function ChatbotSources({ chatbot, sources }) {
     const [syncingIds, setSyncingIds] = useState([]);
     const [successMessage, setSuccessMessage] = useState('');
     const [errorMessage, setErrorMessage] = useState('');
+    const [liveSources, setLiveSources] = useState(sources.data);
+    const { echo, isConnected } = useEcho();
 
     const { data, setData, post, processing, errors, reset } = useForm({
         type: 'url',
@@ -32,6 +39,60 @@ export default function ChatbotSources({ chatbot, sources }) {
         content: '',
         file: null,
     });
+
+    // Listen for real-time source updates
+    useEffect(() => {
+        if (!echo || !isConnected) return;
+
+        const channel = echo.private(`chatbot.${chatbot.id}`);
+
+        const handleSourceUpdate = (e) => {
+            setLiveSources(prevSources =>
+                prevSources.map(source =>
+                    source.id === e.source.id
+                        ? { ...source, ...e.source }
+                        : source
+                )
+            );
+
+            // Update syncing states
+            setSyncingIds(prevIds => prevIds.filter(id => id !== e.source.id));
+
+            // Show notification
+            if (e.source.status === 'completed') {
+                setSuccessMessage(`${e.source.title} processed successfully!`);
+                setTimeout(() => setSuccessMessage(''), 4000);
+            } else if (e.source.status === 'failed') {
+                setErrorMessage(`Failed to process ${e.source.title}: ${e.source.error_message || 'Unknown error'}`);
+                setTimeout(() => setErrorMessage(''), 5000);
+            }
+        };
+
+        const handleSourceProcessingStarted = (e) => {
+            setLiveSources(prevSources =>
+                prevSources.map(source =>
+                    source.id === e.source.id
+                        ? { ...source, status: 'processing' }
+                        : source
+                )
+            );
+        };
+
+        channel.listen('.source.processing.started', handleSourceProcessingStarted);
+        channel.listen('.source.processing.completed', handleSourceUpdate);
+        channel.listen('.source.processing.failed', handleSourceUpdate);
+
+        return () => {
+            channel.stopListening('.source.processing.started');
+            channel.stopListening('.source.processing.completed');
+            channel.stopListening('.source.processing.failed');
+        };
+    }, [echo, isConnected, chatbot.id]);
+
+    // Update liveSources when sources prop changes (e.g., page refresh)
+    useEffect(() => {
+        setLiveSources(sources.data);
+    }, [sources.data]);
 
     const submit = (e) => {
         e.preventDefault();
@@ -60,8 +121,8 @@ export default function ChatbotSources({ chatbot, sources }) {
                 preserveState: true,
                 preserveScroll: true,
                 onSuccess: (page) => {
-                    setSuccessMessage(page.props.flash?.message || 'Source sync initiated successfully!');
-                    setTimeout(() => setSuccessMessage(''), 3000);
+                    setSuccessMessage(page.props.flash?.message || 'Source fetch initiated successfully! Content will be updated shortly.');
+                    setTimeout(() => setSuccessMessage(''), 4000);
                 },
                 onError: (errors) => {
                     setErrorMessage('Failed to sync source. Please try again.');
@@ -83,8 +144,8 @@ export default function ChatbotSources({ chatbot, sources }) {
                 preserveState: true,
                 preserveScroll: true,
                 onSuccess: (page) => {
-                    setSuccessMessage(page.props.flash?.message || 'Sync initiated for all sources!');
-                    setTimeout(() => setSuccessMessage(''), 3000);
+                    setSuccessMessage(page.props.flash?.message || 'Fetch initiated for all sources! Content will be refreshed shortly.');
+                    setTimeout(() => setSuccessMessage(''), 4000);
                 },
                 onError: (errors) => {
                     setErrorMessage('Failed to sync all sources. Please try again.');
@@ -107,6 +168,12 @@ export default function ChatbotSources({ chatbot, sources }) {
                         <p className="mt-2 text-sm text-gray-700">
                             Manage your chatbot's knowledge sources. Add URLs, PDFs, YouTube videos, or direct text.
                         </p>
+                        {echo && (
+                            <p className="mt-1 text-xs text-gray-500 flex items-center">
+                                <span className={`w-2 h-2 rounded-full mr-2 ${isConnected ? 'bg-green-400' : 'bg-red-400'}`}></span>
+                                Real-time updates {isConnected ? 'connected' : 'disconnected'}
+                            </p>
+                        )}
                     </div>
                     <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex-none flex space-x-3">
                         <button
@@ -115,7 +182,7 @@ export default function ChatbotSources({ chatbot, sources }) {
                             className="rounded-md bg-green-600 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600 disabled:opacity-50"
                         >
                             <ArrowPathIcon className={`h-4 w-4 inline mr-1 ${syncingAll ? 'animate-spin' : ''}`} />
-                            {syncingAll ? 'Syncing All...' : 'Sync All'}
+                            {syncingAll ? 'Fetching All...' : 'Fetch All'}
                         </button>
                         <button
                             onClick={() => setShowAddForm(!showAddForm)}
@@ -171,7 +238,10 @@ export default function ChatbotSources({ chatbot, sources }) {
                                             { key: 'url', label: 'Website URL', icon: LinkIcon },
                                             { key: 'pdf', label: 'PDF Upload', icon: DocumentTextIcon },
                                             { key: 'youtube', label: 'YouTube Video', icon: FilmIcon },
+                                            { key: 'youtube_playlist', label: 'YouTube Playlist', icon: QueueListIcon },
                                             { key: 'text', label: 'Direct Text', icon: ChatBubbleLeftRightIcon },
+                                            { key: 'sitemap', label: 'Sitemap URLs', icon: MapIcon },
+                                            { key: 'technical_issue', label: 'Technical Issue', icon: WrenchScrewdriverIcon },
                                         ].map((type) => {
                                             const Icon = type.icon;
                                             return (
@@ -244,6 +314,46 @@ export default function ChatbotSources({ chatbot, sources }) {
                                         </div>
                                     )}
 
+                                    {selectedType === 'youtube_playlist' && (
+                                        <div>
+                                            <label htmlFor="url" className="block text-sm font-medium text-gray-700">
+                                                YouTube Playlist URL
+                                            </label>
+                                            <input
+                                                type="url"
+                                                id="url"
+                                                value={data.url}
+                                                onChange={(e) => setData('url', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2"
+                                                placeholder="https://youtube.com/playlist?list=... or https://youtube.com/watch?v=...&list=..."
+                                            />
+                                            <p className="mt-1 text-xs text-gray-500">
+                                                Enter a YouTube playlist URL. Each video in the playlist will be processed as an individual source (limited to 50 videos).
+                                            </p>
+                                            {errors.url && <p className="mt-2 text-sm text-red-600">{errors.url}</p>}
+                                        </div>
+                                    )}
+
+                                    {selectedType === 'sitemap' && (
+                                        <div>
+                                            <label htmlFor="url" className="block text-sm font-medium text-gray-700">
+                                                Sitemap URL
+                                            </label>
+                                            <input
+                                                type="url"
+                                                id="url"
+                                                value={data.url}
+                                                onChange={(e) => setData('url', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2"
+                                                placeholder="https://example.com/sitemap.xml"
+                                            />
+                                            <p className="mt-1 text-xs text-gray-500">
+                                                Enter a sitemap XML URL. The system will crawl all URLs listed in the sitemap and add them as individual sources.
+                                            </p>
+                                            {errors.url && <p className="mt-2 text-sm text-red-600">{errors.url}</p>}
+                                        </div>
+                                    )}
+
                                     {selectedType === 'pdf' && (
                                         <div>
                                             <label htmlFor="file" className="block text-sm font-medium text-gray-700">
@@ -277,6 +387,39 @@ export default function ChatbotSources({ chatbot, sources }) {
                                         </div>
                                     )}
 
+                                    {selectedType === 'technical_issue' && (
+                                        <div>
+                                            <label htmlFor="content" className="block text-sm font-medium text-gray-700">
+                                                Problem & Solution
+                                            </label>
+                                            <textarea
+                                                id="content"
+                                                rows={8}
+                                                value={data.content}
+                                                onChange={(e) => setData('content', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2"
+                                                placeholder={`Example format:
+
+Problem: Update button freezes when clicking "Check for update" after upgrading to PHP 8.3
+
+Solution:
+1. Clear browser cache (Ctrl+F5 or Cmd+Shift+R)
+2. Clear application cache:
+   - Login to hosting panel
+   - Go to File Manager → @core/bootstrap/cache
+   - Delete all cache files
+3. Check error logs for PHP errors
+4. Verify PHP 8.3 compatibility
+
+Additional Notes: This commonly occurs after PHP version upgrades.`}
+                                            />
+                                            <p className="mt-1 text-xs text-gray-500">
+                                                Provide a structured problem description and step-by-step solution. This will help the AI provide accurate troubleshooting guidance.
+                                            </p>
+                                            {errors.content && <p className="mt-2 text-sm text-red-600">{errors.content}</p>}
+                                        </div>
+                                    )}
+
                                     <div className="flex justify-end space-x-3">
                                         <button
                                             type="button"
@@ -301,7 +444,7 @@ export default function ChatbotSources({ chatbot, sources }) {
 
                 {/* Sources List */}
                 <div className="mt-8">
-                    {sources.data.length === 0 ? (
+                    {liveSources.length === 0 ? (
                         <div className="text-center py-12">
                             <DocumentTextIcon className="mx-auto h-12 w-12 text-gray-400" />
                             <h3 className="mt-2 text-sm font-semibold text-gray-900">No sources</h3>
@@ -310,60 +453,67 @@ export default function ChatbotSources({ chatbot, sources }) {
                             </p>
                         </div>
                     ) : (
-                        <div className="bg-white shadow overflow-hidden sm:rounded-md">
-                            <ul className="divide-y divide-gray-200">
-                                {sources.data.map((source) => {
-                                    const Icon = sourceTypeIcons[source.type];
-                                    return (
-                                        <li key={source.id}>
-                                            <div className="px-4 py-4 flex items-center justify-between">
-                                                <div className="flex items-center">
-                                                    <div className="flex-shrink-0">
-                                                        <Icon className="h-6 w-6 text-gray-400" />
-                                                    </div>
-                                                    <div className="ml-4">
-                                                        <div className="text-sm font-medium text-gray-900">
-                                                            {source.title}
+                        <>
+                            <div className="bg-white shadow overflow-hidden sm:rounded-md">
+                                <ul className="divide-y divide-gray-200">
+                                    {liveSources.map((source) => {
+                                        const Icon = sourceTypeIcons[source.type];
+                                        return (
+                                            <li key={source.id}>
+                                                <div className="px-4 py-4 flex items-center justify-between">
+                                                    <div className="flex items-center">
+                                                        <div className="flex-shrink-0">
+                                                            <Icon className="h-6 w-6 text-gray-400" />
                                                         </div>
-                                                        <div className="text-sm text-gray-500">
-                                                            {source.type.charAt(0).toUpperCase() + source.type.slice(1)}
-                                                            {source.url && ` • ${source.url}`}
+                                                        <div className="ml-4">
+                                                            <div className="text-sm font-medium text-gray-900">
+                                                                {source.title}
+                                                            </div>
+                                                            <div className="text-sm text-gray-500">
+                                                                {source.type === 'technical_issue'
+                                                                    ? 'Technical Issue'
+                                                                    : source.type.charAt(0).toUpperCase() + source.type.slice(1).replace('_', ' ')
+                                                                }
+                                                                {source.url && ` • ${source.url}`}
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
-                                                <div className="flex items-center space-x-2">
-                                                    <button
-                                                        onClick={() => syncSource(source.id)}
-                                                        disabled={syncingIds.includes(source.id)}
-                                                        className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium disabled:opacity-50 ${
-                                                            source.status === 'completed'
-                                                                ? 'text-blue-700 bg-blue-50 hover:bg-blue-100'
+                                                    <div className="flex items-center space-x-2">
+                                                        <button
+                                                            onClick={() => syncSource(source.id)}
+                                                            disabled={syncingIds.includes(source.id)}
+                                                            className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium disabled:opacity-50 ${
+                                                                source.status === 'completed'
+                                                                    ? 'text-blue-700 bg-blue-50 hover:bg-blue-100'
+                                                                    : source.status === 'failed'
+                                                                    ? 'text-red-700 bg-red-50 hover:bg-red-100'
+                                                                    : 'text-green-700 bg-green-50 hover:bg-green-100'
+                                                            }`}
+                                                            title={source.status === 'completed' ? 'Fetch fresh content and resync' : 'Fetch content and sync with AI'}
+                                                        >
+                                                            <ArrowPathIcon className={`h-3 w-3 mr-1 ${syncingIds.includes(source.id) ? 'animate-spin' : ''}`} />
+                                                            {syncingIds.includes(source.id)
+                                                                ? 'Fetching...'
+                                                                : source.status === 'completed'
+                                                                ? 'Refetch'
                                                                 : source.status === 'failed'
-                                                                ? 'text-red-700 bg-red-50 hover:bg-red-100'
-                                                                : 'text-green-700 bg-green-50 hover:bg-green-100'
-                                                        }`}
-                                                        title={source.status === 'completed' ? 'Resync with AI' : 'Sync with AI'}
-                                                    >
-                                                        <ArrowPathIcon className={`h-3 w-3 mr-1 ${syncingIds.includes(source.id) ? 'animate-spin' : ''}`} />
-                                                        {syncingIds.includes(source.id)
-                                                            ? 'Syncing...'
-                                                            : source.status === 'completed'
-                                                            ? 'Resync'
-                                                            : source.status === 'failed'
-                                                            ? 'Retry'
-                                                            : 'Sync'
-                                                        }
-                                                    </button>
-                                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[source.status]}`}>
-                                                        {source.status.charAt(0).toUpperCase() + source.status.slice(1)}
-                                                    </span>
+                                                                ? 'Retry'
+                                                                : 'Fetch'
+                                                            }
+                                                        </button>
+                                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[source.status]}`}>
+                                                            {source.status.charAt(0).toUpperCase() + source.status.slice(1)}
+                                                        </span>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+                            {/* Pagination */}
+                            <Pagination data={sources} className="mt-6" />
+                        </>
                     )}
                 </div>
             </div>

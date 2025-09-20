@@ -8,7 +8,7 @@
     <title>@yield('title', 'Dashboard') - {{ config('app.name') }} Admin</title>
     
     <!-- Tailwind CSS -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css'])
     
     <!-- Shadcn UI CSS Variables -->
     <style>

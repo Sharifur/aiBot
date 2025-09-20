@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
+use App\Models\BroadcastSettings;
 use App\Http\Requests\Admin\StoreAdminRequest;
 use App\Http\Requests\Admin\UpdateAdminRequest;
 use App\Http\Requests\Admin\ChangePasswordRequest;
@@ -146,5 +147,36 @@ class AdminController extends Controller
         ]);
 
         return redirect()->route('admin.profile.change-password')->with('success', 'Password changed successfully.');
+    }
+
+    public function broadcastSettings()
+    {
+        $settings = BroadcastSettings::getInstance();
+
+        return view('admin.settings.broadcast', compact('settings'));
+    }
+
+    public function updateBroadcastSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'driver' => 'required|in:log,pusher,reverb',
+            'enabled' => 'boolean',
+            'pusher_app_id' => 'nullable|string',
+            'pusher_key' => 'nullable|string',
+            'pusher_secret' => 'nullable|string',
+            'pusher_cluster' => 'nullable|string',
+            'reverb_app_id' => 'nullable|string',
+            'reverb_key' => 'nullable|string',
+            'reverb_secret' => 'nullable|string',
+            'reverb_host' => 'nullable|string',
+            'reverb_port' => 'nullable|integer|min:1|max:65535',
+            'reverb_scheme' => 'nullable|in:http,https',
+        ]);
+
+        $settings = BroadcastSettings::getInstance();
+        $settings->update($validated);
+
+        return redirect()->route('admin.settings.broadcast')
+            ->with('success', 'Broadcast settings updated successfully.');
     }
 }
