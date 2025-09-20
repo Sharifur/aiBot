@@ -4,6 +4,188 @@ import { MagnifyingGlassIcon, PhoneIcon, UserIcon, ChevronUpIcon, ChevronDownIco
 import ReactMarkdown from 'react-markdown';
 
 export default function ChatbotConversations({ chatbot, conversations }) {
+    // Enhanced contact link component that handles multiple contact types
+    const ContactLink = ({ children }) => {
+        // Extract text from React children, handling markdown elements properly
+        const extractText = (children) => {
+            if (typeof children === 'string') {
+                return children;
+            }
+            if (Array.isArray(children)) {
+                return children.map(child => extractText(child)).join('');
+            }
+            if (children && typeof children === 'object') {
+                // Handle React elements (like <strong>, <em>, etc.)
+                if (children.type === 'strong' || children.type === 'em' || children.type === 'span') {
+                    return extractText(children.props.children);
+                }
+                if (children.props && children.props.children) {
+                    return extractText(children.props.children);
+                }
+            }
+            return String(children || '');
+        };
+
+        const text = extractText(children);
+
+        // Parse text and create elements with multiple contact links
+        const parseMultipleContacts = (text) => {
+            // If text contains bullet points or line breaks, format as list
+            if (text.includes('•') || text.includes('\n') || text.includes('WhatsApp:') || text.includes('Phone:') || text.includes('Email:')) {
+                // Pre-process text to fix "Support" and "Email:" separation
+                let processedText = text
+                    .replace(/Support\s*[\n•]\s*Email:/gi, 'Support Email:')
+                    .replace(/Support\s+Email:/gi, 'Support Email:');
+
+                // Split by bullet points and line breaks, but be smarter about multi-word labels
+                let initialLines = processedText.split(/[\n•]+/).filter(line => line.trim());
+
+                // Additional splitting for contact labels that might be together
+                const finalLines = [];
+                initialLines.forEach(line => {
+                    const trimmed = line.trim();
+                    if (!trimmed) return;
+
+                    // Split by contact patterns but preserve multi-word labels
+                    const parts = trimmed.split(/(?=\s*(?:WhatsApp:|Phone:|Email:|Support\s*Email:|Support\s*Portal:))/);
+                    parts.forEach(part => {
+                        if (part.trim()) {
+                            finalLines.push(part.trim());
+                        }
+                    });
+                });
+
+                const lines = finalLines;
+                return lines.map((line, index) => {
+                    const trimmedLine = line.trim();
+                    if (!trimmedLine) return null;
+
+                    return (
+                        <div key={index} className="mb-1 flex items-start">
+                            <span className="mr-2 text-gray-600">•</span>
+                            <span className="flex-1">{parseLineForContacts(trimmedLine, index)}</span>
+                        </div>
+                    );
+                }).filter(Boolean);
+            }
+
+            // Single line processing
+            return [parseLineForContacts(text, 0)];
+        };
+
+        const parseLineForContacts = (text, baseKey) => {
+            const elements = [];
+            let currentIndex = 0;
+
+            // Find all contact patterns with their positions - dynamic patterns
+            const patterns = [
+                { regex: /https?:\/\/[^\s]+/g, type: 'url' }, // Any HTTP/HTTPS URL (check first)
+                { regex: /[\w\.-]+@[\w\.-]+\.\w+/g, type: 'email' }, // Any email format (check before domain to prevent overlap)
+                { regex: /\+[\d\s\-\(\)]{8,}/g, type: 'phone' }, // Any international phone format
+                { regex: /\b[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/g, type: 'domain' } // Any domain with optional path
+            ];
+
+            const matches = [];
+
+            // Collect all matches with their positions
+            patterns.forEach(pattern => {
+                let match;
+                const regex = new RegExp(pattern.regex.source, pattern.regex.flags);
+                while ((match = regex.exec(text)) !== null) {
+                    const newMatch = {
+                        type: pattern.type,
+                        text: match[0],
+                        start: match.index,
+                        end: match.index + match[0].length
+                    };
+
+                    // Check if this match overlaps with any existing match
+                    const hasOverlap = matches.some(existingMatch =>
+                        (newMatch.start >= existingMatch.start && newMatch.start < existingMatch.end) ||
+                        (newMatch.end > existingMatch.start && newMatch.end <= existingMatch.end) ||
+                        (newMatch.start <= existingMatch.start && newMatch.end >= existingMatch.end)
+                    );
+
+                    if (!hasOverlap) {
+                        matches.push(newMatch);
+                    }
+                }
+            });
+
+            // Sort matches by position
+            matches.sort((a, b) => a.start - b.start);
+
+            // Process matches and create elements
+            matches.forEach((match, index) => {
+                // Add text before this match
+                if (match.start > currentIndex) {
+                    elements.push(text.substring(currentIndex, match.start));
+                }
+
+                // Create link element based on type
+                let href = '';
+                let className = 'text-blue-600 hover:text-blue-800 underline font-medium';
+                let target = undefined;
+                let rel = undefined;
+
+                switch (match.type) {
+                    case 'phone':
+                        const isWhatsApp = text.toLowerCase().substring(0, match.start).includes('whatsapp');
+                        href = isWhatsApp ? `https://wa.me/${match.text.replace(/[\s\-\(\)]/g, '')}` : `tel:${match.text}`;
+                        if (isWhatsApp) {
+                            className = 'text-green-600 hover:text-green-800 underline font-medium';
+                            target = '_blank';
+                            rel = 'noopener noreferrer';
+                        }
+                        break;
+                    case 'email':
+                        href = `mailto:${match.text}`;
+                        break;
+                    case 'url':
+                        href = match.text;
+                        target = '_blank';
+                        rel = 'noopener noreferrer';
+                        break;
+                    case 'domain':
+                        href = `https://${match.text}`;
+                        target = '_blank';
+                        rel = 'noopener noreferrer';
+                        break;
+                }
+
+                elements.push(
+                    <a
+                        key={`link-${baseKey}-${index}`}
+                        href={href}
+                        target={target}
+                        rel={rel}
+                        className={className}
+                    >
+                        {match.text}
+                    </a>
+                );
+
+                currentIndex = match.end;
+            });
+
+            // Add remaining text
+            if (currentIndex < text.length) {
+                elements.push(text.substring(currentIndex));
+            }
+
+            return elements.length > 1 ? elements : text;
+        };
+
+        // Check if this text contains contact information - dynamic detection
+        const hasContactInfo = /https?:\/\/[^\s]+|\+[\d\s\-\(\)]{8,}|[\w\.-]+@[\w\.-]+\.\w+|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i.test(text);
+
+        if (hasContactInfo) {
+            const elements = parseMultipleContacts(text);
+            return <span>{elements}</span>;
+        }
+
+        return <span>{children}</span>;
+    };
     const [selectedConversation, setSelectedConversation] = useState(conversations.data[0] || null);
     const [searchTerm, setSearchTerm] = useState('');
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -360,7 +542,28 @@ export default function ChatbotConversations({ chatbot, conversations }) {
                                                     <div className="text-sm leading-relaxed">
                                                         <ReactMarkdown
                                                             components={{
-                                                                p: ({ children }) => <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>,
+                                                                p: ({ children }) => {
+                                                                    const text = String(children);
+                                                                    // Use enhanced contact detection
+                                                                    const hasContactInfo = /WhatsApp|Phone|Email|Support|\+[\d\s\-\(\)]{8,}|[\w\.-]+@[\w\.-]+\.\w+|https?:\/\/|📱|📞|✉️|🛠️|🌐|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i.test(text);
+
+                                                                    if (hasContactInfo) {
+                                                                        // If the text contains bullet points, format as list
+                                                                        if (text.includes('•') || text.includes('WhatsApp:') || text.includes('Phone:') || text.includes('Email:')) {
+                                                                            return (
+                                                                                <div className="mb-3 last:mb-0 leading-relaxed space-y-2">
+                                                                                    <ContactLink>{children}</ContactLink>
+                                                                                </div>
+                                                                            );
+                                                                        }
+                                                                        return (
+                                                                            <p className="mb-3 last:mb-0 leading-relaxed">
+                                                                                <ContactLink>{children}</ContactLink>
+                                                                            </p>
+                                                                        );
+                                                                    }
+                                                                    return <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>;
+                                                                },
                                                                 strong: ({ children }) => <strong className="font-bold text-gray-900">{children}</strong>,
                                                                 em: ({ children }) => <em className="italic text-gray-800">{children}</em>,
                                                                 ul: ({ children }) => <ul className="list-disc list-outside ml-4 mb-3 space-y-1">{children}</ul>,

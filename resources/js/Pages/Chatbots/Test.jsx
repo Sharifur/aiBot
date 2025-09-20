@@ -85,7 +85,7 @@ export default function TestChatbot({ chatbot }) {
 
     // Enhanced contact link component that handles multiple contact types
     const ContactLink = ({ children }) => {
-        // Extract text from React children
+        // Extract text from React children, handling markdown elements properly
         const extractText = (children) => {
             if (typeof children === 'string') {
                 return children;
@@ -93,8 +93,14 @@ export default function TestChatbot({ chatbot }) {
             if (Array.isArray(children)) {
                 return children.map(child => extractText(child)).join('');
             }
-            if (children && typeof children === 'object' && children.props) {
-                return extractText(children.props.children);
+            if (children && typeof children === 'object') {
+                // Handle React elements (like <strong>, <em>, etc.)
+                if (children.type === 'strong' || children.type === 'em' || children.type === 'span') {
+                    return extractText(children.props.children);
+                }
+                if (children.props && children.props.children) {
+                    return extractText(children.props.children);
+                }
             }
             return String(children || '');
         };
@@ -105,8 +111,30 @@ export default function TestChatbot({ chatbot }) {
         const parseMultipleContacts = (text) => {
             // If text contains bullet points or line breaks, format as list
             if (text.includes('•') || text.includes('\n') || text.includes('WhatsApp:') || text.includes('Phone:') || text.includes('Email:')) {
-                // Split by various separators and clean up
-                const lines = text.split(/[\n•]|(?=\s*WhatsApp:|Phone:|Email:|Support Email:|Support Portal:)/).filter(line => line.trim());
+                // Pre-process text to fix "Support" and "Email:" separation
+                let processedText = text
+                    .replace(/Support\s*[\n•]\s*Email:/gi, 'Support Email:')
+                    .replace(/Support\s+Email:/gi, 'Support Email:');
+
+                // Split by bullet points and line breaks, but be smarter about multi-word labels
+                let initialLines = processedText.split(/[\n•]+/).filter(line => line.trim());
+
+                // Additional splitting for contact labels that might be together
+                const finalLines = [];
+                initialLines.forEach(line => {
+                    const trimmed = line.trim();
+                    if (!trimmed) return;
+
+                    // Split by contact patterns but preserve multi-word labels
+                    const parts = trimmed.split(/(?=\s*(?:WhatsApp:|Phone:|Email:|Support\s*Email:|Support\s*Portal:))/);
+                    parts.forEach(part => {
+                        if (part.trim()) {
+                            finalLines.push(part.trim());
+                        }
+                    });
+                });
+
+                const lines = finalLines;
                 return lines.map((line, index) => {
                     const trimmedLine = line.trim();
                     if (!trimmedLine) return null;
