@@ -542,33 +542,101 @@ export default function ChatbotConversations({ chatbot, conversations }) {
                                                     <div className="text-sm leading-relaxed">
                                                         <ReactMarkdown
                                                             components={{
-                                                                p: ({ children }) => {
-                                                                    const text = String(children);
-                                                                    // Use enhanced contact detection
-                                                                    const hasContactInfo = /WhatsApp|Phone|Email|Support|\+[\d\s\-\(\)]{8,}|[\w\.-]+@[\w\.-]+\.\w+|https?:\/\/|📱|📞|✉️|🛠️|🌐|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i.test(text);
-
-                                                                    if (hasContactInfo) {
-                                                                        // If the text contains bullet points, format as list
-                                                                        if (text.includes('•') || text.includes('WhatsApp:') || text.includes('Phone:') || text.includes('Email:')) {
-                                                                            return (
-                                                                                <div className="mb-3 last:mb-0 leading-relaxed space-y-2">
-                                                                                    <ContactLink>{children}</ContactLink>
-                                                                                </div>
-                                                                            );
-                                                                        }
-                                                                        return (
-                                                                            <p className="mb-3 last:mb-0 leading-relaxed">
-                                                                                <ContactLink>{children}</ContactLink>
-                                                                            </p>
-                                                                        );
-                                                                    }
-                                                                    return <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>;
-                                                                },
+                                                                p: ({ children }) => <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>,
                                                                 strong: ({ children }) => <strong className="font-bold text-gray-900">{children}</strong>,
                                                                 em: ({ children }) => <em className="italic text-gray-800">{children}</em>,
                                                                 ul: ({ children }) => <ul className="list-disc list-outside ml-4 mb-3 space-y-1">{children}</ul>,
                                                                 ol: ({ children }) => <ol className="list-decimal list-outside ml-4 mb-3 space-y-1">{children}</ol>,
-                                                                li: ({ children }) => <li className="text-gray-700 leading-relaxed pl-1">{children}</li>,
+                                                                li: ({ children }) => {
+                                                                    // Extract text content properly from React children
+                                                                    const extractTextFromChildren = (children) => {
+                                                                        if (typeof children === 'string') return children;
+                                                                        if (Array.isArray(children)) {
+                                                                            return children.map(child => extractTextFromChildren(child)).join('');
+                                                                        }
+                                                                        if (children && typeof children === 'object' && children.props) {
+                                                                            return extractTextFromChildren(children.props.children);
+                                                                        }
+                                                                        return '';
+                                                                    };
+
+                                                                    const text = extractTextFromChildren(children);
+                                                                    const hasContactInfo = /WhatsApp|Phone|Email|Support|\+[\d\s\-\(\)]+|[\w\.-]+@[\w\.-]+\.\w+|https?:\/\/|📱|📞|✉️|🛠️|🌐/i.test(text);
+
+                                                                    if (hasContactInfo) {
+                                                                        // Parse contact information and make it clickable
+                                                                        const renderContactContent = (children) => {
+                                                                            const text = extractTextFromChildren(children);
+
+                                                                            // Handle email links
+                                                                            if (text.includes('@')) {
+                                                                                const emailMatch = text.match(/([\w\.-]+@[\w\.-]+\.\w+)/);
+                                                                                if (emailMatch) {
+                                                                                    const email = emailMatch[1];
+                                                                                    const beforeEmail = text.substring(0, text.indexOf(email));
+                                                                                    const afterEmail = text.substring(text.indexOf(email) + email.length);
+                                                                                    return (
+                                                                                        <>
+                                                                                            {beforeEmail}
+                                                                                            <a href={`mailto:${email}`} className="text-blue-600 hover:text-blue-800 underline">
+                                                                                                {email}
+                                                                                            </a>
+                                                                                            {afterEmail}
+                                                                                        </>
+                                                                                    );
+                                                                                }
+                                                                            }
+
+                                                                            // Handle phone links
+                                                                            if (text.includes('+')) {
+                                                                                const phoneMatch = text.match(/(\+[\d\s\-\(\)]{8,})/);
+                                                                                if (phoneMatch) {
+                                                                                    const phone = phoneMatch[1];
+                                                                                    const beforePhone = text.substring(0, text.indexOf(phone));
+                                                                                    const afterPhone = text.substring(text.indexOf(phone) + phone.length);
+                                                                                    return (
+                                                                                        <>
+                                                                                            {beforePhone}
+                                                                                            <a href={`tel:${phone.replace(/\s/g, '')}`} className="text-blue-600 hover:text-blue-800 underline">
+                                                                                                {phone}
+                                                                                            </a>
+                                                                                            {afterPhone}
+                                                                                        </>
+                                                                                    );
+                                                                                }
+                                                                            }
+
+                                                                            // Handle URL links
+                                                                            if (text.includes('http')) {
+                                                                                const urlMatch = text.match(/(https?:\/\/[^\s]+)/);
+                                                                                if (urlMatch) {
+                                                                                    const url = urlMatch[1];
+                                                                                    const beforeUrl = text.substring(0, text.indexOf(url));
+                                                                                    const afterUrl = text.substring(text.indexOf(url) + url.length);
+                                                                                    return (
+                                                                                        <>
+                                                                                            {beforeUrl}
+                                                                                            <a href={url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 underline">
+                                                                                                {url}
+                                                                                            </a>
+                                                                                            {afterUrl}
+                                                                                        </>
+                                                                                    );
+                                                                                }
+                                                                            }
+
+                                                                            // Return original text if no contact info found
+                                                                            return text;
+                                                                        };
+
+                                                                        return (
+                                                                            <li className="text-gray-800 leading-relaxed pl-1">
+                                                                                {renderContactContent(children)}
+                                                                            </li>
+                                                                        );
+                                                                    }
+                                                                    return <li className="text-gray-800 leading-relaxed pl-1">{children}</li>;
+                                                                },
                                                                 h1: ({ children }) => <h1 className="text-lg font-bold mb-3 mt-2 text-gray-900">{children}</h1>,
                                                                 h2: ({ children }) => <h2 className="text-base font-bold mb-2 mt-2 text-gray-900">{children}</h2>,
                                                                 h3: ({ children }) => <h3 className="text-sm font-bold mb-2 mt-1 text-gray-900">{children}</h3>,

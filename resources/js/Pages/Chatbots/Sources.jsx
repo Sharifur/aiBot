@@ -78,11 +78,30 @@ export default function ChatbotSources({ chatbot, sources }) {
             );
         };
 
+        const handleSourceCreated = (e) => {
+            // Add new source to the list (for sitemap imports and new source additions)
+            setLiveSources(prevSources => {
+                // Check if source already exists to avoid duplicates
+                const exists = prevSources.some(source => source.id === e.source.id);
+                if (exists) {
+                    return prevSources;
+                }
+                // Add new source to the beginning of the list
+                return [e.source, ...prevSources];
+            });
+
+            // Show notification for new source added
+            setSuccessMessage(`New source "${e.source.title}" has been added!`);
+            setTimeout(() => setSuccessMessage(''), 4000);
+        };
+
+        channel.listen('.source.created', handleSourceCreated);
         channel.listen('.source.processing.started', handleSourceProcessingStarted);
         channel.listen('.source.processing.completed', handleSourceUpdate);
         channel.listen('.source.processing.failed', handleSourceUpdate);
 
         return () => {
+            channel.stopListening('.source.created');
             channel.stopListening('.source.processing.started');
             channel.stopListening('.source.processing.completed');
             channel.stopListening('.source.processing.failed');

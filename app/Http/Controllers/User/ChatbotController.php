@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessSourceContent;
+use App\Events\SourceCreated;
 use App\Models\Chatbot;
 use App\Models\Source;
 use App\Models\Product;
@@ -239,6 +240,9 @@ class ChatbotController extends Controller
         }
 
         $source = Source::create($sourceData);
+
+        // Fire source created event for real-time updates
+        event(new SourceCreated($source));
 
         // Dispatch job to process the source
         ProcessSourceContent::dispatch($source);

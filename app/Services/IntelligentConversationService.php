@@ -57,7 +57,13 @@ class IntelligentConversationService
         $context = $this->contextManager->assembleContext($sources, $products, $this->formatConversationHistory($conversationHistory));
 
         // Generate response using OpenAI with usage tracking
-        return $this->openAIService->generateChatResponseWithUsage($systemPrompt, $userMessage, $context);
+        $response = $this->openAIService->generateChatResponseWithUsage($systemPrompt, $userMessage, $context);
+
+        // Add intent information to the response
+        $response['intent'] = $intent;
+        $response['show_contact_info'] = $intent['is_contact_request'] || $intent['primary_intent'] === 'technical_issue';
+
+        return $response;
     }
 
     /**
@@ -208,32 +214,17 @@ class IntelligentConversationService
             $guidelines .= "Do NOT explain product features or technical details.\n";
             $guidelines .= "Focus ONLY on helping them connect with the business.\n";
 
-            // Add actual contact information if available
-            $contactInfo = $this->buildContactInformation($chatbot);
-            if ($contactInfo) {
-                $guidelines .= "\nUSE THIS EXACT CONTACT INFORMATION - DO NOT MODIFY OR PARAPHRASE:\n";
-                $guidelines .= $contactInfo;
-                $guidelines .= "\nIMPORTANT: Include the complete URLs and phone numbers exactly as shown above.\n";
-            } else {
-                $guidelines .= "Provide contact information from training data or ask them to contact support.\n";
-            }
+            $guidelines .= "End with: 'Please use the contact information provided below to get in touch with our team.'\n";
+            $guidelines .= "DO NOT include specific contact details in your response - they will be shown separately.\n";
         }
 
         // Add special handling for technical issues
         if ($intent['primary_intent'] === 'technical_issue') {
             $guidelines .= "\n!!! TECHNICAL ISSUE HANDLING !!!\n";
             $guidelines .= "User is experiencing a technical problem. Be empathetic and helpful.\n";
-            $guidelines .= "ALWAYS end your response with support contact information.\n";
-            $guidelines .= "Use this format: 'If the issue persists, please contact our support team:'\n";
-
-            // Add contact information for technical issues
-            $contactInfo = $this->buildContactInformation($chatbot);
-            if ($contactInfo) {
-                $guidelines .= "\nINCLUDE THIS EXACT CONTACT INFO AT THE END - DO NOT MODIFY:\n";
-                $guidelines .= "If the issue persists, please contact our support team:\n";
-                $guidelines .= $contactInfo;
-                $guidelines .= "\nIMPORTANT: Copy the URLs and contact details exactly as provided above.\n";
-            }
+            $guidelines .= "Provide troubleshooting steps and solutions from the knowledge base.\n";
+            $guidelines .= "End with: 'If the issue persists, please contact our support team using the contact information provided below.'\n";
+            $guidelines .= "DO NOT include specific contact details in your response - they will be shown separately.\n";
         }
 
         // Add special handling for follow-up and reference queries

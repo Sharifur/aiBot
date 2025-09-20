@@ -98,6 +98,7 @@ class RAGService
                 return [
                     'reply' => $response,
                     'sources' => $sources,
+                    'show_contact_info' => $responseData['show_contact_info'] ?? false,
                 ];
             }
 
@@ -251,13 +252,14 @@ class RAGService
                     }
 
                     // Use intelligent conversation service for complex questions with RAG context
-                    $response = $this->intelligentConversation->generateResponse(
+                    $responseData = $this->intelligentConversation->generateResponseWithUsage(
                         $question,
                         $chatbotId,
                         $recentMessages,
                         $contextUsed ?? [],
                         $relevantProducts ?? []
                     );
+                    $response = $responseData['content'];
 
                     // Don't include sources in response for cleaner UI
                     $sources = [];
@@ -296,6 +298,7 @@ class RAGService
                 'reply' => $response,
                 'sources' => $sources,
                 'learning_data_id' => $learningData->id,
+                'show_contact_info' => $responseData['show_contact_info'] ?? false,
             ];
 
         } catch (\Exception $e) {

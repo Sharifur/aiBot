@@ -10,6 +10,7 @@ use App\Services\YouTubePlaylistService;
 use App\Events\SourceProcessingStarted;
 use App\Events\SourceProcessingCompleted;
 use App\Events\SourceProcessingFailed;
+use App\Events\SourceCreated;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -234,6 +235,9 @@ class ProcessSourceContent implements ShouldQueue
                         'priority_score' => $priorityScore,
                         'status' => 'processing',
                     ]);
+
+                    // Fire source created event for real-time updates
+                    event(new SourceCreated($newSource));
 
                     // Generate embedding if content is available
                     if (!empty($extractedData['content'])) {
