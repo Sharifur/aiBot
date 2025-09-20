@@ -47,6 +47,10 @@ export default function EditChatbot({ chatbot, flash }) {
             show_typing_indicator: chatbot.appearance?.show_typing_indicator ?? true,
             show_timestamps: chatbot.appearance?.show_timestamps ?? false,
             enable_file_upload: chatbot.appearance?.enable_file_upload ?? false,
+            icon_type: chatbot.appearance?.icon_type || 'emoji',
+            custom_icon: chatbot.appearance?.custom_icon || null,
+            selected_emoji: chatbot.appearance?.selected_emoji || '🤖',
+            selected_svg: chatbot.appearance?.selected_svg || 'chat',
         }
     });
 
@@ -155,6 +159,53 @@ export default function EditChatbot({ chatbot, flash }) {
         { value: 'stripe', label: 'Stripe', description: 'Payment processing integration' },
         { value: 'mailchimp', label: 'Mailchimp', description: 'Email marketing platform' },
     ];
+
+    // Function to render bot icon consistently
+    const renderBotIcon = (size = 'sm') => {
+        const sizeClasses = {
+            xs: 'w-4 h-4',
+            sm: 'w-5 h-5',
+            md: 'w-6 h-6',
+            lg: 'w-8 h-8'
+        };
+
+        const textSizes = {
+            xs: 'text-xs',
+            sm: 'text-sm',
+            md: 'text-base',
+            lg: 'text-lg'
+        };
+
+        if (data.appearance.icon_type === 'emoji' && data.appearance.selected_emoji) {
+            return <span className={`text-white ${textSizes[size]}`}>{data.appearance.selected_emoji}</span>;
+        } else if (data.appearance.icon_type === 'svg' && data.appearance.selected_svg) {
+            const iconName = data.appearance.selected_svg;
+            const svgIcons = {
+                chat: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>,
+                support: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-2 0c0 .993-.241 1.929-.668 2.754l-1.524-1.525a3.997 3.997 0 00.078-2.183l1.562-1.562C17.759 8.071 18 8.982 18 10z" clipRule="evenodd" /></svg>,
+                robot: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" /></svg>,
+                assistant: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+                help: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>,
+                message: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg>
+            };
+            return svgIcons[iconName] || svgIcons.chat;
+        } else if (data.appearance.icon_type === 'upload' && data.appearance.custom_icon) {
+            return (
+                <img
+                    src={data.appearance.custom_icon}
+                    alt="Bot icon"
+                    className={`${sizeClasses[size]} rounded-full object-cover`}
+                />
+            );
+        } else {
+            // Default SVG chat icon
+            return (
+                <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
+                </svg>
+            );
+        }
+    };
 
     return (
         <AppLayout title={`Edit - ${chatbot.name}`}>
@@ -704,6 +755,181 @@ export default function EditChatbot({ chatbot, flash }) {
                                 </div>
                             </div>
 
+                            {/* Bot Icon */}
+                            <div className="bg-white shadow sm:rounded-lg">
+                                <div className="px-4 py-5 sm:p-6">
+                                    <h3 className="text-lg font-medium text-gray-900 mb-4">Bot Icon</h3>
+
+                                    {/* Icon Type Selection */}
+                                    <div className="mb-6">
+                                        <label className="block text-sm font-medium text-gray-700 mb-3">Icon Type</label>
+                                        <div className="flex space-x-4">
+                                            <label className="flex items-center">
+                                                <input
+                                                    type="radio"
+                                                    name="icon_type"
+                                                    value="emoji"
+                                                    checked={data.appearance.icon_type === 'emoji'}
+                                                    onChange={(e) => setData('appearance', { ...data.appearance, icon_type: e.target.value })}
+                                                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                                                />
+                                                <span className="ml-2 text-sm text-gray-900">Emoji</span>
+                                            </label>
+                                            <label className="flex items-center">
+                                                <input
+                                                    type="radio"
+                                                    name="icon_type"
+                                                    value="svg"
+                                                    checked={data.appearance.icon_type === 'svg'}
+                                                    onChange={(e) => setData('appearance', { ...data.appearance, icon_type: e.target.value })}
+                                                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                                                />
+                                                <span className="ml-2 text-sm text-gray-900">SVG Icons</span>
+                                            </label>
+                                            <label className="flex items-center">
+                                                <input
+                                                    type="radio"
+                                                    name="icon_type"
+                                                    value="upload"
+                                                    checked={data.appearance.icon_type === 'upload'}
+                                                    onChange={(e) => setData('appearance', { ...data.appearance, icon_type: e.target.value })}
+                                                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                                                />
+                                                <span className="ml-2 text-sm text-gray-900">Upload Custom</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    {/* Emoji Selection */}
+                                    {data.appearance.icon_type === 'emoji' && (
+                                        <div className="mb-6">
+                                            <label className="block text-sm font-medium text-gray-700 mb-3">Choose Emoji</label>
+                                            <div className="grid grid-cols-8 gap-2">
+                                                {['🤖', '👨‍💼', '👩‍💼', '🧑‍💻', '👨‍🔧', '👩‍🔧', '🎯', '💼', '📞', '💬', '📧', '🌟', '⭐', '✨', '🚀', '💡'].map((emoji) => (
+                                                    <button
+                                                        key={emoji}
+                                                        type="button"
+                                                        onClick={() => setData('appearance', { ...data.appearance, selected_emoji: emoji })}
+                                                        className={`p-3 text-2xl rounded-lg border-2 transition-all hover:scale-110 ${
+                                                            data.appearance.selected_emoji === emoji
+                                                                ? 'border-indigo-500 bg-indigo-50'
+                                                                : 'border-gray-200 hover:border-gray-300'
+                                                        }`}
+                                                    >
+                                                        {emoji}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* SVG Icon Selection */}
+                                    {data.appearance.icon_type === 'svg' && (
+                                        <div className="mb-6">
+                                            <label className="block text-sm font-medium text-gray-700 mb-3">Choose SVG Icon</label>
+                                            <div className="grid grid-cols-6 gap-3">
+                                                {[
+                                                    { name: 'chat', svg: <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg> },
+                                                    { name: 'support', svg: <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-2 0c0 .993-.241 1.929-.668 2.754l-1.524-1.525a3.997 3.997 0 00.078-2.183l1.562-1.562C17.759 8.071 18 8.982 18 10z" clipRule="evenodd" /></svg> },
+                                                    { name: 'robot', svg: <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" /></svg> },
+                                                    { name: 'assistant', svg: <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> },
+                                                    { name: 'help', svg: <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg> },
+                                                    { name: 'message', svg: <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg> }
+                                                ].map((icon) => (
+                                                    <button
+                                                        key={icon.name}
+                                                        type="button"
+                                                        onClick={() => setData('appearance', { ...data.appearance, selected_svg: icon.name })}
+                                                        className={`p-4 rounded-lg border-2 transition-all hover:scale-105 flex items-center justify-center ${
+                                                            data.appearance.selected_svg === icon.name
+                                                                ? 'border-indigo-500 bg-indigo-50 text-indigo-600'
+                                                                : 'border-gray-200 hover:border-gray-300 text-gray-600 hover:text-gray-800'
+                                                        }`}
+                                                        title={icon.name}
+                                                    >
+                                                        {icon.svg}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Custom Icon Upload */}
+                                    {data.appearance.icon_type === 'upload' && (
+                                        <div className="mb-6">
+                                            <label className="block text-sm font-medium text-gray-700 mb-3">Upload Custom Icon</label>
+                                            <div className="flex items-center space-x-4">
+                                                <div className="flex-1">
+                                                    <input
+                                                        type="file"
+                                                        accept="image/*"
+                                                        onChange={(e) => {
+                                                            const file = e.target.files[0];
+                                                            if (file) {
+                                                                const reader = new FileReader();
+                                                                reader.onload = (event) => {
+                                                                    setData('appearance', { ...data.appearance, custom_icon: event.target.result });
+                                                                };
+                                                                reader.readAsDataURL(file);
+                                                            }
+                                                        }}
+                                                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                                                    />
+                                                </div>
+                                                {data.appearance.custom_icon && (
+                                                    <div className="flex-shrink-0">
+                                                        <img
+                                                            src={data.appearance.custom_icon}
+                                                            alt="Custom icon preview"
+                                                            className="w-12 h-12 rounded-full object-cover border-2 border-gray-200"
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <p className="mt-2 text-sm text-gray-500">
+                                                Recommended: Square image, 64x64px or larger. Supports PNG, JPG, SVG.
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Icon Preview */}
+                                    <div className="bg-gray-50 rounded-lg p-4">
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Preview</label>
+                                        <div className="flex items-center space-x-3">
+                                            <div
+                                                className="w-12 h-12 rounded-full flex items-center justify-center"
+                                                style={{ backgroundColor: data.appearance.primary_color }}
+                                            >
+                                                {data.appearance.icon_type === 'emoji' ? (
+                                                    <span className="text-xl">{data.appearance.selected_emoji}</span>
+                                                ) : data.appearance.icon_type === 'svg' ? (
+                                                    <div className="text-white">
+                                                        {data.appearance.selected_svg === 'chat' && <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'support' && <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-2 0c0 .993-.241 1.929-.668 2.754l-1.524-1.525a3.997 3.997 0 00.078-2.183l1.562-1.562C17.759 8.071 18 8.982 18 10z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'robot' && <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" /></svg>}
+                                                        {data.appearance.selected_svg === 'assistant' && <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
+                                                        {data.appearance.selected_svg === 'help' && <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'message' && <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg>}
+                                                    </div>
+                                                ) : data.appearance.custom_icon ? (
+                                                    <img
+                                                        src={data.appearance.custom_icon}
+                                                        alt="Custom icon"
+                                                        className="w-8 h-8 rounded-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <span className="text-white text-xs">No Icon</span>
+                                                )}
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-gray-900">{data.appearance.header_text}</p>
+                                                <p className="text-xs text-gray-500">{data.appearance.header_subtitle}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             {/* Features */}
                             <div className="bg-white shadow sm:rounded-lg">
                                 <div className="px-4 py-5 sm:p-6">
@@ -1008,7 +1234,7 @@ export default function EditChatbot({ chatbot, flash }) {
                                     >
                                         <div className="flex items-center space-x-3">
                                             <div className="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
-                                                <span className="text-sm">🤖</span>
+                                                {renderBotIcon('sm')}
                                             </div>
                                             <div>
                                                 <h4 className="font-medium text-sm">{data.appearance.header_text}</h4>
@@ -1025,7 +1251,16 @@ export default function EditChatbot({ chatbot, flash }) {
                                                 className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
                                                 style={{ backgroundColor: data.appearance.primary_color }}
                                             >
-                                                <span className="text-white text-xs">🤖</span>
+                                                {renderBotIcon('xs')}
+                                                    <div className="text-white">
+                                                        {data.appearance.selected_svg === 'chat' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'support' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-2 0c0 .993-.241 1.929-.668 2.754l-1.524-1.525a3.997 3.997 0 00.078-2.183l1.562-1.562C17.759 8.071 18 8.982 18 10z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'robot' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" /></svg>}
+                                                        {data.appearance.selected_svg === 'assistant' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
+                                                        {data.appearance.selected_svg === 'help' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'message' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg>}
+                                                        {!data.appearance.selected_svg && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>}
+                                                    </div>
                                             </div>
                                             <div
                                                 className="rounded-lg px-3 py-2 text-sm max-w-xs"
@@ -1057,7 +1292,16 @@ export default function EditChatbot({ chatbot, flash }) {
                                                 className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
                                                 style={{ backgroundColor: data.appearance.primary_color }}
                                             >
-                                                <span className="text-white text-xs">🤖</span>
+                                                {renderBotIcon('xs')}
+                                                    <div className="text-white">
+                                                        {data.appearance.selected_svg === 'chat' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'support' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-2 0c0 .993-.241 1.929-.668 2.754l-1.524-1.525a3.997 3.997 0 00.078-2.183l1.562-1.562C17.759 8.071 18 8.982 18 10z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'robot' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" /></svg>}
+                                                        {data.appearance.selected_svg === 'assistant' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
+                                                        {data.appearance.selected_svg === 'help' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>}
+                                                        {data.appearance.selected_svg === 'message' && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg>}
+                                                        {!data.appearance.selected_svg && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>}
+                                                    </div>
                                             </div>
                                             <div
                                                 className="rounded-lg px-3 py-2 text-sm max-w-xs"

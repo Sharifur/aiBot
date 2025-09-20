@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ChatbotLayout from '../../Layouts/ChatbotLayout';
-import { MagnifyingGlassIcon, PhoneIcon, UserIcon, ChevronUpIcon, ChevronDownIcon, Bars3Icon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, PhoneIcon, UserIcon, ChevronUpIcon, ChevronDownIcon, Bars3Icon, HandRaisedIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import ReactMarkdown from 'react-markdown';
+import { toast } from 'react-toastify';
 
 export default function ChatbotConversations({ chatbot, conversations }) {
     // Enhanced contact link component that handles multiple contact types
@@ -196,8 +197,61 @@ export default function ChatbotConversations({ chatbot, conversations }) {
     const [currentPage, setCurrentPage] = useState(1);
     const [newMessage, setNewMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
+    const [isProcessingTakeover, setIsProcessingTakeover] = useState(false);
+    const [takeoverNote, setTakeoverNote] = useState('');
+    const [showTakeoverModal, setShowTakeoverModal] = useState(false);
+    const [takeoverAction, setTakeoverAction] = useState(''); // 'takeover' or 'release'
+    const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
+    const [showSummaryModal, setShowSummaryModal] = useState(false);
     const scrollRef = useRef(null);
     const loadingRef = useRef(false);
+
+    // Function to render bot icon consistently
+    const renderBotIcon = (size = 'sm') => {
+        const sizeClasses = {
+            xs: 'w-4 h-4',
+            sm: 'w-5 h-5',
+            md: 'w-6 h-6',
+            lg: 'w-8 h-8'
+        };
+
+        const textSizes = {
+            xs: 'text-xs',
+            sm: 'text-sm',
+            md: 'text-base',
+            lg: 'text-lg'
+        };
+
+        if (chatbot.appearance?.icon_type === 'emoji' && chatbot.appearance?.selected_emoji) {
+            return <span className={`text-white ${textSizes[size]}`}>{chatbot.appearance.selected_emoji}</span>;
+        } else if (chatbot.appearance?.icon_type === 'svg' && chatbot.appearance?.selected_svg) {
+            const iconName = chatbot.appearance.selected_svg;
+            const svgIcons = {
+                chat: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>,
+                support: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-2 0c0 .993-.241 1.929-.668 2.754l-1.524-1.525a3.997 3.997 0 00.078-2.183l1.562-1.562C17.759 8.071 18 8.982 18 10z" clipRule="evenodd" /></svg>,
+                robot: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 616 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" /></svg>,
+                assistant: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+                help: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>,
+                message: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg>
+            };
+            return svgIcons[iconName] || svgIcons.chat;
+        } else if (chatbot.appearance?.icon_type === 'upload' && chatbot.appearance?.custom_icon) {
+            return (
+                <img
+                    src={chatbot.appearance.custom_icon}
+                    alt="Bot icon"
+                    className={`${sizeClasses[size]} rounded-full object-cover`}
+                />
+            );
+        } else {
+            // Default SVG chat icon
+            return (
+                <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
+                </svg>
+            );
+        }
+    };
 
     const formatDate = (dateString) => {
         return new Date(dateString).toLocaleDateString('en-US', {
@@ -343,6 +397,105 @@ export default function ChatbotConversations({ chatbot, conversations }) {
         }
     };
 
+    // Handle takeover actions
+    const handleTakeoverAction = (action) => {
+        setTakeoverAction(action);
+        setShowTakeoverModal(true);
+        setTakeoverNote('');
+    };
+
+    const processTakeover = async () => {
+        if (!selectedConversation || isProcessingTakeover) return;
+
+        setIsProcessingTakeover(true);
+
+        try {
+            const endpoint = takeoverAction === 'takeover' ? 'takeover' : 'release';
+            const response = await fetch(`/chatbots/${chatbot.id}/conversations/${selectedConversation.id}/${endpoint}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content'),
+                },
+                body: JSON.stringify({
+                    [takeoverAction === 'takeover' ? 'takeover_note' : 'release_note']: takeoverNote,
+                }),
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+
+                // Update the selected conversation
+                setSelectedConversation(data.conversation);
+
+                // Update the conversation in the list
+                setAllConversations(prev =>
+                    prev.map(conv =>
+                        conv.id === selectedConversation.id ? data.conversation : conv
+                    )
+                );
+
+                toast.success(data.message);
+                setShowTakeoverModal(false);
+                setTakeoverNote('');
+            } else {
+                toast.error('Failed to process request. Please try again.');
+            }
+        } catch (error) {
+            console.error('Error processing takeover:', error);
+            toast.error('An error occurred. Please try again.');
+        } finally {
+            setIsProcessingTakeover(false);
+        }
+    };
+
+    // Generate AI summary for the conversation and show in modal
+    const generateSummary = async () => {
+        if (!selectedConversation || isGeneratingSummary) return;
+
+        setIsGeneratingSummary(true);
+
+        try {
+            const response = await fetch(`/chatbots/${chatbot.id}/conversations/${selectedConversation.id}/generate-summary`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content'),
+                },
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+
+                // Update the selected conversation
+                setSelectedConversation(prev => ({
+                    ...prev,
+                    conversation_summary: data.summary
+                }));
+
+                // Update the conversation in the list
+                setAllConversations(prev =>
+                    prev.map(conv =>
+                        conv.id === selectedConversation.id
+                            ? { ...conv, conversation_summary: data.summary }
+                            : conv
+                    )
+                );
+
+                // Show the summary in modal
+                setShowSummaryModal(true);
+                toast.success('AI summary generated successfully!');
+            } else {
+                toast.error('Failed to generate summary. Please try again.');
+            }
+        } catch (error) {
+            console.error('Error generating summary:', error);
+            toast.error('An error occurred while generating summary.');
+        } finally {
+            setIsGeneratingSummary(false);
+        }
+    };
+
     return (
         <ChatbotLayout chatbot={chatbot} title={`Conversations - ${chatbot.name}`}>
             <div className="h-screen flex bg-gray-50">
@@ -395,7 +548,11 @@ export default function ChatbotConversations({ chatbot, conversations }) {
                                 return (
                                     <div
                                         key={conversation.id}
-                                        onClick={() => setSelectedConversation(conversation)}
+                                        onClick={() => {
+                                            setSelectedConversation(conversation);
+                                            // Auto-collapse sidebar when selecting a conversation
+                                            setSidebarCollapsed(true);
+                                        }}
                                         className={`p-3 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors flex justify-center ${
                                             selectedConversation?.id === conversation.id ? 'bg-blue-50 border-blue-200' : ''
                                         }`}
@@ -418,7 +575,11 @@ export default function ChatbotConversations({ chatbot, conversations }) {
                             return (
                                 <div
                                     key={conversation.id}
-                                    onClick={() => setSelectedConversation(conversation)}
+                                    onClick={() => {
+                                        setSelectedConversation(conversation);
+                                        // Auto-collapse sidebar when selecting a conversation
+                                        setSidebarCollapsed(true);
+                                    }}
                                     className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors ${
                                         selectedConversation?.id === conversation.id ? 'bg-blue-50 border-blue-200' : ''
                                     }`}
@@ -512,24 +673,121 @@ export default function ChatbotConversations({ chatbot, conversations }) {
                                             </div>
                                         </div>
                                     </div>
-                                    <button
-                                        onClick={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
-                                        className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-                                        title={rightSidebarCollapsed ? 'Show contact info' : 'Hide contact info'}
-                                    >
-                                        <UserIcon className="h-5 w-5 text-gray-600" />
-                                    </button>
+                                    <div className="flex items-center space-x-2">
+                                        {/* Takeover Status and Controls */}
+                                        {selectedConversation && (
+                                            <>
+                                                <div className="flex items-center space-x-2">
+                                                    {/* AI Summary Button - Always Available */}
+                                                    <button
+                                                        onClick={generateSummary}
+                                                        disabled={isGeneratingSummary}
+                                                        className="inline-flex items-center px-3 py-1.5 border border-gray-300 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
+                                                        title="Generate AI summary for this conversation"
+                                                    >
+                                                        {isGeneratingSummary ? (
+                                                            <>
+                                                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-gray-600 mr-1"></div>
+                                                                Generating...
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <svg className="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                                </svg>
+                                                            </>
+                                                        )}
+                                                    </button>
+
+                                                    {/* Takeover Controls */}
+                                                    {selectedConversation.is_human_takeover ? (
+                                                        <div className="flex items-center space-x-2">
+                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                                                                <HandRaisedIcon className="h-3 w-3 mr-1" />
+                                                                Human Control
+                                                            </span>
+                                                            <button
+                                                                onClick={() => handleTakeoverAction('release')}
+                                                                className="inline-flex items-center px-3 py-1.5 border border-orange-300 text-orange-700 text-xs font-medium rounded-md hover:bg-orange-50 transition-colors"
+                                                                title="Release back to AI"
+                                                            >
+                                                                <XMarkIcon className="h-3 w-3 mr-1" />
+                                                                Release
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => handleTakeoverAction('takeover')}
+                                                            className="inline-flex items-center px-3 py-1.5 border border-blue-300 text-blue-700 text-xs font-medium rounded-md hover:bg-blue-50 transition-colors"
+                                                            title="Take over from AI"
+                                                        >
+                                                            <HandRaisedIcon className="h-3 w-3 mr-1" />
+                                                            Take Over
+                                                        </button>
+                                                    )}
+                                                </div>
+
+                                                {/* Summary Available Indicator */}
+                                                {selectedConversation.conversation_summary && (
+                                                    <button
+                                                        onClick={() => setShowSummaryModal(true)}
+                                                        className="mt-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
+                                                        title="Click to view conversation summary"
+                                                    >
+                                                        <svg className="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                        </svg>
+                                                    </button>
+                                                )}
+                                            </>
+                                        )}
+
+                                        <button
+                                            onClick={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
+                                            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                                            title={rightSidebarCollapsed ? 'Show contact info' : 'Hide contact info'}
+                                        >
+                                            <UserIcon className="h-5 w-5 text-gray-600" />
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
                             {/* Chat Messages */}
                             <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+                                {/* Human Takeover Notice */}
+                                {selectedConversation.is_human_takeover && (
+                                    <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 mb-4">
+                                        <div className="flex items-start">
+                                            <div className="flex-shrink-0">
+                                                <HandRaisedIcon className="h-5 w-5 text-orange-500 mt-0.5" />
+                                            </div>
+                                            <div className="ml-3">
+                                                <h3 className="text-sm font-medium text-orange-800">
+                                                    Human Agent In Control
+                                                </h3>
+                                                <p className="mt-1 text-sm text-orange-700">
+                                                    This conversation is now being handled by a human agent. All messages below show the conversation history before takeover.
+                                                </p>
+                                                {selectedConversation.taken_over_by && (
+                                                    <p className="mt-1 text-xs text-orange-600">
+                                                        Taken over by: {selectedConversation.taken_over_by.name} • {formatTime(selectedConversation.taken_over_at)}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
                                 {selectedConversation.messages?.map((message) => (
                                     <div key={message.id} className={`flex ${message.is_bot ? 'justify-start' : 'justify-end'}`}>
                                         <div className="flex items-start space-x-3 max-w-xs lg:max-w-md">
                                             {message.is_bot && (
-                                                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0">
-                                                    <span className="text-white text-xs">🤖</span>
+                                                <div
+                                                    className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                                                    style={{ backgroundColor: chatbot.appearance?.primary_color || '#4F46E5' }}
+                                                >
+                                                    {renderBotIcon('xs')}
                                                 </div>
                                             )}
 
@@ -879,6 +1137,119 @@ export default function ChatbotConversations({ chatbot, conversations }) {
                     </div>
                 )}
             </div>
+
+            {/* Takeover Modal */}
+            {showTakeoverModal && (
+                <div className="fixed inset-0 overflow-y-auto h-full w-full z-50" style={{backgroundColor: 'rgba(75, 85, 99, 0.8)'}}>
+                    <div className="relative top-20 mx-auto p-5 w-96 shadow-lg rounded-md bg-white">
+                        <div className="mt-3">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-lg font-medium text-gray-900">
+                                    {takeoverAction === 'takeover' ? 'Take Over Conversation' : 'Release Conversation'}
+                                </h3>
+                                <button
+                                    onClick={() => setShowTakeoverModal(false)}
+                                    className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                                >
+                                    <XMarkIcon className="h-5 w-5" />
+                                </button>
+                            </div>
+
+                            <div className="mb-4">
+                                <p className="text-sm text-gray-600 mb-3">
+                                    {takeoverAction === 'takeover'
+                                        ? 'You are about to take control of this conversation from the AI. The customer will now interact directly with you.'
+                                        : 'You are about to release this conversation back to the AI. The AI will resume handling customer responses.'
+                                    }
+                                </p>
+
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    Add a note (optional):
+                                </label>
+                                <textarea
+                                    value={takeoverNote}
+                                    onChange={(e) => setTakeoverNote(e.target.value)}
+                                    placeholder={takeoverAction === 'takeover'
+                                        ? "e.g., Customer needs specialized support..."
+                                        : "e.g., Issue resolved, returning to AI..."
+                                    }
+                                    rows={3}
+                                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div className="flex justify-end space-x-3">
+                                <button
+                                    onClick={() => setShowTakeoverModal(false)}
+                                    disabled={isProcessingTakeover}
+                                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={processTakeover}
+                                    disabled={isProcessingTakeover}
+                                    className={`px-4 py-2 text-sm font-medium text-white rounded-md transition-colors disabled:opacity-50 ${
+                                        takeoverAction === 'takeover'
+                                            ? 'bg-blue-600 hover:bg-blue-700'
+                                            : 'bg-orange-600 hover:bg-orange-700'
+                                    }`}
+                                >
+                                    {isProcessingTakeover
+                                        ? (takeoverAction === 'takeover' ? 'Taking Over...' : 'Releasing...')
+                                        : (takeoverAction === 'takeover' ? 'Take Over' : 'Release')
+                                    }
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* AI Summary Modal */}
+            {showSummaryModal && selectedConversation?.conversation_summary && (
+                <div className="fixed inset-0 overflow-y-auto h-full w-full z-50" style={{backgroundColor: 'rgba(75, 85, 99, 0.8)'}}>
+                    <div className="relative top-20 mx-auto p-5 w-xl shadow-lg rounded-md bg-white">
+                        <div className="mt-3">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-lg font-medium text-gray-900 flex items-center">
+                                    <svg className="h-5 w-5 text-blue-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    Conversation Summary
+                                </h3>
+                                <button
+                                    onClick={() => setShowSummaryModal(false)}
+                                    className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                                >
+                                    <XMarkIcon className="h-5 w-5" />
+                                </button>
+                            </div>
+
+                            <div className="mb-4">
+                                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                    <p className="text-sm text-blue-900 leading-relaxed">
+                                        {selectedConversation.conversation_summary}
+                                    </p>
+                                </div>
+
+                                <div className="mt-4 text-xs text-gray-500 text-center">
+                                    <p>This summary was generated by AI to help understand the conversation context</p>
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end">
+                                <button
+                                    onClick={() => setShowSummaryModal(false)}
+                                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors"
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </ChatbotLayout>
     );
 }

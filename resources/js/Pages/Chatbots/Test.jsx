@@ -34,6 +34,53 @@ export default function TestChatbot({ chatbot }) {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     };
 
+    // Function to render bot icon consistently
+    const renderBotIcon = (size = 'sm') => {
+        const sizeClasses = {
+            xs: 'w-4 h-4',
+            sm: 'w-5 h-5',
+            md: 'w-6 h-6',
+            lg: 'w-8 h-8'
+        };
+
+        const textSizes = {
+            xs: 'text-xs',
+            sm: 'text-sm',
+            md: 'text-base',
+            lg: 'text-lg'
+        };
+
+        if (chatbot.appearance?.icon_type === 'emoji' && chatbot.appearance?.selected_emoji) {
+            return <span className={`text-white ${textSizes[size]}`}>{chatbot.appearance.selected_emoji}</span>;
+        } else if (chatbot.appearance?.icon_type === 'svg' && chatbot.appearance?.selected_svg) {
+            const iconName = chatbot.appearance.selected_svg;
+            const svgIcons = {
+                chat: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" /></svg>,
+                support: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-2 0c0 .993-.241 1.929-.668 2.754l-1.524-1.525a3.997 3.997 0 00.078-2.183l1.562-1.562C17.759 8.071 18 8.982 18 10z" clipRule="evenodd" /></svg>,
+                robot: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" /></svg>,
+                assistant: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+                help: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>,
+                message: <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg>
+            };
+            return svgIcons[iconName] || svgIcons.chat;
+        } else if (chatbot.appearance?.icon_type === 'upload' && chatbot.appearance?.custom_icon) {
+            return (
+                <img
+                    src={chatbot.appearance.custom_icon}
+                    alt="Bot icon"
+                    className={`${sizeClasses[size]} rounded-full object-cover`}
+                />
+            );
+        } else {
+            // Default SVG chat icon
+            return (
+                <svg className={`${sizeClasses[size]} text-white`} fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
+                </svg>
+            );
+        }
+    };
+
     // Code block component with copy functionality
     const CodeBlock = ({ children, className }) => {
         const isCodeBlock = className?.includes('language-');
@@ -472,9 +519,12 @@ export default function TestChatbot({ chatbot }) {
                 <div className="flex-shrink-0 text-center py-6 px-4">
                     <div className="relative inline-block mb-4">
                         <div className="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center mx-auto shadow-lg">
-                            <div className="w-12 h-12 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full flex items-center justify-center">
-                                <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center">
-                                    <span className="text-lg">🤖</span>
+                            <div
+                                className="w-12 h-12 rounded-full flex items-center justify-center"
+                                style={{ backgroundColor: chatbot.appearance?.primary_color || '#4F46E5' }}
+                            >
+                                <div className="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                                    {renderBotIcon('lg')}
                                 </div>
                             </div>
                         </div>
@@ -530,8 +580,11 @@ export default function TestChatbot({ chatbot }) {
                             {messages.map((message) => (
                                 <div key={message.id} className={`flex items-start space-x-3 ${message.isBot ? '' : 'flex-row-reverse space-x-reverse'}`}>
                                     {message.isBot && (
-                                        <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0">
-                                            <span className="text-white text-xs">🤖</span>
+                                        <div
+                                            className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                                            style={{ backgroundColor: chatbot.appearance?.primary_color || '#4F46E5' }}
+                                        >
+                                            {renderBotIcon('xs')}
                                         </div>
                                     )}
                                     {!message.isBot && (
@@ -711,8 +764,11 @@ export default function TestChatbot({ chatbot }) {
 
                             {isLoading && (
                                 <div className="flex items-start space-x-3">
-                                    <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0">
-                                        <span className="text-white text-xs">🤖</span>
+                                    <div
+                                        className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                                        style={{ backgroundColor: chatbot.appearance?.primary_color || '#4F46E5' }}
+                                    >
+                                        {renderBotIcon('xs')}
                                     </div>
                                     <div className="bg-gray-100 rounded-2xl px-4 py-3">
                                         <div className="flex space-x-1">
