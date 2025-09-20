@@ -361,3 +361,272 @@ DB::connection()->getPdo();
 - Monitor slow query logs
 
 This documentation provides complete guidance for understanding and extending the AI chatbot system.
+
+# Recent Major Updates & New Features
+
+## 🚀 ContactInfo Component System (Latest Update)
+
+### Overview
+Implemented a dedicated ContactInfo component system that provides complete control over contact information display, eliminating the previous "[object Object]" issues and providing a professional, consistent contact experience.
+
+### Key Components
+
+#### 1. ContactInfo React Component (`/resources/js/Components/ContactInfo.jsx`)
+```jsx
+<ContactInfo chatbot={chatbot} className="text-sm" />
+```
+
+**Features:**
+- Professional contact card display with icons
+- Automatic clickable links:
+  - WhatsApp → `https://wa.me/{number}` (opens WhatsApp)
+  - Phone → `tel:{number}` (opens phone dialer)
+  - Email → `mailto:{email}` (opens email client)
+  - Support URL → Opens in new tab
+- Only renders when contact settings are enabled
+- Supports all contact types: WhatsApp, phone, email, support email, support URL
+- Business hours display when configured
+- Responsive design with proper spacing
+
+#### 2. Enhanced AI Intent System
+
+**IntelligentConversationService Updates:**
+```php
+// New method that includes intent information
+public function generateResponseWithUsage(
+    string $userMessage,
+    int $chatbotId,
+    array $conversationHistory = [],
+    array $sources = [],
+    array $products = []
+): array {
+    // Returns array with 'content', 'usage', 'intent', and 'show_contact_info'
+}
+```
+
+**Intent Detection:**
+- Automatically detects contact requests (`is_contact_request`)
+- Identifies technical issues (`primary_intent === 'technical_issue'`)
+- Sets `show_contact_info` flag when contact info should be displayed
+- AI responses now exclude specific contact details
+
+**Modified AI Guidelines:**
+- Contact requests: "Please use the contact information provided below to get in touch with our team."
+- Technical issues: "If the issue persists, please contact our support team using the contact information provided below."
+- NO specific contact details in AI responses (eliminates [object Object] issues)
+
+#### 3. Enhanced RAGService Integration
+
+**Updated Response Structure:**
+```php
+return [
+    'reply' => $response,
+    'sources' => $sources,
+    'learning_data_id' => $learningData->id,
+    'show_contact_info' => $responseData['show_contact_info'] ?? false,
+];
+```
+
+**Flow:**
+1. User asks contact/support question
+2. Intent analysis determines if contact info needed
+3. AI responds with helpful content + generic contact instruction
+4. API returns `show_contact_info: true` flag
+5. Frontend displays ContactInfo component below AI response
+
+#### 4. Updated Chat Interface (`Test.jsx`)
+
+**Integration:**
+```jsx
+{/* Show ContactInfo component for bot messages when needed */}
+{message.isBot && message.showContactInfo && (
+    <div className="mt-3">
+        <ContactInfo chatbot={chatbot} className="text-sm" />
+    </div>
+)}
+```
+
+**Message Structure:**
+```javascript
+const botMessage = {
+    id: Date.now() + 1,
+    content: data.reply,
+    isBot: true,
+    timestamp: new Date(),
+    sources: data.sources || [],
+    learningDataId: data.learning_data_id || null,
+    feedback: null,
+    showContactInfo: data.show_contact_info || false // NEW
+};
+```
+
+### Benefits
+
+#### ✅ Complete Control
+- Contact information display is now controlled by React component, not AI
+- Consistent formatting regardless of AI response variations
+- Easy to modify without touching AI logic
+
+#### ✅ No More "[object Object]" Issues
+- Contact details are never passed through AI markdown processing
+- Clean separation between AI content and contact information
+- Professional, reliable contact display
+
+#### ✅ Better User Experience
+- Proper clickable links that work correctly
+- Professional contact cards with icons
+- Consistent styling and spacing
+- Mobile-responsive design
+
+#### ✅ Intent-Aware Display
+- Contact info only appears when contextually appropriate
+- Smart detection of contact requests and technical issues
+- Reduces UI clutter for non-contact conversations
+
+#### ✅ Maintainable Architecture
+- Single source of truth for contact display logic
+- Easy to extend with new contact types
+- Backward compatible with existing contact settings
+
+### Usage Examples
+
+#### Contact Request Flow:
+1. User: "How can I contact support?"
+2. AI: "I'd be happy to help you get in touch with our support team. Please use the contact information provided below to get in touch with our team."
+3. ContactInfo component displays with clickable WhatsApp, phone, email links
+
+#### Technical Issue Flow:
+1. User: "I'm having trouble with login"
+2. AI: "I understand you're experiencing login issues. Here are some troubleshooting steps... If the issue persists, please contact our support team using the contact information provided below."
+3. ContactInfo component displays with support contact options
+
+## 🔄 Real-Time Source List Updates
+
+### Overview
+Implemented real-time source list updates using Laravel Reverb for better UX during bulk sitemap imports and source additions.
+
+### Key Components
+
+#### 1. SourceCreated Event (`/app/Events/SourceCreated.php`)
+```php
+class SourceCreated implements ShouldBroadcast
+{
+    public function broadcastOn(): array
+    {
+        return [new PrivateChannel('chatbot.' . $this->source->chatbot_id)];
+    }
+
+    public function broadcastAs(): string
+    {
+        return 'source.created';
+    }
+}
+```
+
+#### 2. Event Broadcasting Integration
+- **ChatbotController**: Dispatches SourceCreated event when manually adding sources
+- **ProcessSourceContent Job**: Dispatches SourceCreated event for each sitemap URL processed
+- **Sources.jsx**: Listens for `source.created` events and updates UI in real-time
+
+#### 3. Frontend Real-Time Updates
+```javascript
+const handleSourceCreated = (e) => {
+    setLiveSources(prevSources => {
+        const exists = prevSources.some(source => source.id === e.source.id);
+        if (exists) return prevSources;
+        return [e.source, ...prevSources]; // Add to beginning
+    });
+
+    setSuccessMessage(`New source "${e.source.title}" has been added!`);
+};
+
+channel.listen('.source.created', handleSourceCreated);
+```
+
+### Benefits
+- **Better UX**: Users see sources appearing in real-time during sitemap imports
+- **Progress Visibility**: Clear indication that background processing is working
+- **No Page Refresh**: Sources appear automatically without manual refresh
+- **Bulk Import Support**: Especially useful for sitemaps with many pages
+
+## 🛠️ Technical Implementation Details
+
+### Contact Information Flow
+```mermaid
+graph TD
+    A[User Message] --> B[Intent Analysis]
+    B --> C{Contact/Technical Issue?}
+    C -->|Yes| D[Set show_contact_info = true]
+    C -->|No| E[Set show_contact_info = false]
+    D --> F[AI Response without contact details]
+    E --> F
+    F --> G[API Response with flag]
+    G --> H[Frontend receives response]
+    H --> I{show_contact_info?}
+    I -->|Yes| J[Display ContactInfo Component]
+    I -->|No| K[Display only AI response]
+    J --> L[User sees AI response + Contact Card]
+    K --> L
+```
+
+### Real-Time Source Updates Flow
+```mermaid
+graph TD
+    A[Source Created] --> B[SourceCreated Event Dispatched]
+    B --> C[Laravel Reverb Broadcasting]
+    C --> D[Frontend WebSocket Listener]
+    D --> E[Update Sources List State]
+    E --> F[Show Success Notification]
+    F --> G[User sees new source in real-time]
+```
+
+### Configuration Requirements
+
+#### Contact Settings Structure
+```php
+// Chatbot contact_settings JSON field
+{
+    "enabled": true,
+    "support_message": "Here are the ways you can contact our support team:",
+    "whatsapp_number": "+1234567890",
+    "phone_number": "+1234567890",
+    "email_address": "contact@company.com",
+    "support_email": "support@company.com",
+    "support_url": "https://company.com/support",
+    "business_hours": "Monday - Friday, 9:00 AM - 5:00 PM EST"
+}
+```
+
+#### Laravel Reverb Configuration
+- Ensure Reverb server is running: `php artisan reverb:start`
+- Broadcast settings configured in admin panel
+- WebSocket connection established in frontend
+
+### Migration Guide from Old System
+
+#### Before (Problematic):
+- AI responses included raw contact information
+- ReactMarkdown processed contact details as markdown
+- Complex ContactLink component with parsing issues
+- "[object Object]" display problems
+
+#### After (Improved):
+- AI responses exclude specific contact details
+- ContactInfo component handles all contact display
+- Clean separation of concerns
+- Professional, consistent contact cards
+
+### Future Enhancement Opportunities
+
+#### Contact System:
+- **Multi-language Support**: Contact info in different languages
+- **Conditional Display**: Different contact info based on user location/time
+- **Custom Contact Types**: Support for additional contact methods
+- **Contact Analytics**: Track which contact methods are used most
+
+#### Real-time Features:
+- **Source Processing Progress**: Real-time progress bars for individual sources
+- **Conversation Updates**: Real-time updates in conversation history
+- **User Presence**: Show when users are actively chatting
+
+This enhanced system provides a solid foundation for professional contact information management and real-time user experience improvements.
