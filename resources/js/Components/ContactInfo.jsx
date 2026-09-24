@@ -47,17 +47,19 @@ export default function ContactInfo({ chatbot, className = '' }) {
                     </div>
                 )}
 
+                {/* Phone display intentionally disabled
                 {contactSettings.phone_number && (
-                    // <div className="flex items-center">
-                    //     <span className="text-sm font-medium text-gray-700 w-20">Phone:</span>
-                    //     <a
-                    //         href={`tel:${contactSettings.phone_number.replace(/\s/g, '')}`}
-                    //         className="text-blue-600 hover:text-blue-800 underline text-sm"
-                    //     >
-                    //         {contactSettings.phone_number}
-                    //     </a>
-                    // </div>
+                    <div className="flex items-center">
+                        <span className="text-sm font-medium text-gray-700 w-20">Phone:</span>
+                        <a
+                            href={`tel:${contactSettings.phone_number.replace(/\s/g, '')}`}
+                            className="text-blue-600 hover:text-blue-800 underline text-sm"
+                        >
+                            {contactSettings.phone_number}
+                        </a>
+                    </div>
                 )}
+                */}
 
                 {contactSettings.email_address && (
                     <div className="flex items-center">
